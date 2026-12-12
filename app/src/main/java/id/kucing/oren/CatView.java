@@ -1,0 +1,50 @@
+package id.kucing.oren;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+
+public class CatView extends View {
+    final Cat cat = new Cat();
+    private long last = SystemClock.uptimeMillis();
+    private boolean pegangKucing;
+
+    public CatView(Context context) {
+        super(context);
+        Simpan.muat(context);
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        cat.resize(w, h, Math.min(w / 900f, h / 650f));
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        long now = SystemClock.uptimeMillis();
+        cat.update(Math.min(0.1f, (now - last) / 1000f));
+        last = now;
+        c.drawColor(0xFF2E3A59);
+        cat.draw(c);
+        postInvalidateDelayed(33);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        float px = e.getX(), py = e.getY();
+        if (e.getAction() == MotionEvent.ACTION_DOWN) {
+            getParent().requestDisallowInterceptTouchEvent(true);
+            pegangKucing = cat.isOnCat(px, py);
+            if (pegangKucing) cat.sentuh(px, py);
+            else cat.throwBall(px, py);
+        } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
+            if (pegangKucing) cat.geserJari(px, py);
+            else if (cat.ball) cat.dragToy(px, py);
+        } else if (pegangKucing) {
+            cat.lepas();
+        }
+        return true;
+    }
+}
