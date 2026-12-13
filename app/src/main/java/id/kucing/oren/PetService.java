@@ -149,11 +149,12 @@ public class PetService extends Service {
     }
 
     private void taruhKucing() {
-        posKucing.width = (int) (560 * cat.s);
+        boolean tengkar = cat.state == Cat.BERTENGKAR; // dua kucing butuh jendela lebih lebar
+        posKucing.width = (int) ((tengkar ? 1120 : 560) * cat.s);
         // saat digendong butuh ruang lebih tinggi
         float atas = cat.state == Cat.ANGKAT || cat.state == Cat.JATUH ? 660 : 560;
         posKucing.height = (int) ((atas + 140) * cat.s);
-        posKucing.x = (int) (cat.x - 280 * cat.s);
+        posKucing.x = (int) (cat.x - (tengkar ? 300 : 280) * cat.s);
         posKucing.y = (int) (cat.y - atas * cat.s);
     }
 
@@ -236,7 +237,7 @@ public class PetService extends Service {
     private void bukaMenu() {
         tampil(Cat.JENIS[Cat.jenis] + " - " + Cat.BERAT[Cat.level()]
                 + " (makan " + Math.round(Cat.LEMAK[Cat.jenis]) + "x)", new String[]{"Beri makan", "Olahraga",
-                "Mainan", "Ganti baju", "Ganti kucing", "Tidur dulu", Suara.nyala ? "Suara: nyala" : "Suara: mati", "Sembunyikan kucing"}, nomor -> {
+                "Mainan", "Ganti baju", "Ganti kucing", "Tidur dulu", Suara.nyala ? "Suara: nyala" : "Suara: mati", "Bertengkar", "Sembunyikan kucing"}, nomor -> {
             if (nomor == 0) {
                 tampil("Beri makan", Cat.MAKANAN, n -> {
                     tutupMenu();
@@ -258,6 +259,9 @@ public class PetService extends Service {
                 Simpan.suara(this, !Suara.nyala);
                 tutupMenu();
                 cat.pet();
+            } else if (nomor == 7) {
+                tutupMenu();
+                cat.bertengkar();
             } else {
                 stopSelf();
             }

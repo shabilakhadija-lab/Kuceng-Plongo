@@ -47,6 +47,9 @@ public class MainActivity extends Activity {
                     Toast.makeText(this, Suara.nyala ? "Suara nyala" : "Suara mati", Toast.LENGTH_SHORT).show();
                 }));
 
+        Button tengkar = tombol("Bertengkar", () -> catView.cat.bertengkar());
+        root.addView(tengkar, new LinearLayout.LayoutParams(-1, -2));
+
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);

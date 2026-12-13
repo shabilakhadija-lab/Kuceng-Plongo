@@ -9,8 +9,12 @@ import java.util.Random;
 
 /** Otak dan gambar si kucing. Dipakai oleh wallpaper dan layar aplikasi. */
 class Cat {
-    static final int DUDUK = 0, JALAN = 1, TIDUR = 2, KEJAR = 3, SENANG = 4, MAKAN = 5, ANGKAT = 6, JATUH = 7, OLAHRAGA = 8, NGETIK = 9;
-    static final int MEONG = 1, DENGKUR = 2, NYAM = 3, PROTES = 4, BOING = 5, CICIT = 6, HONK = 7;
+    static final int DUDUK = 0, JALAN = 1, TIDUR = 2, KEJAR = 3, SENANG = 4, MAKAN = 5, ANGKAT = 6, JATUH = 7, OLAHRAGA = 8, NGETIK = 9, BERTENGKAR = 10;
+    static final int MEONG = 1, DENGKUR = 2, NYAM = 3, PROTES = 4, BOING = 5, CICIT = 6, HONK = 7, TENGKAR = 8;
+    private Cat lawan;
+    private int jenisLawan;
+    private boolean galak;
+    private float jedaTengkar;
     /** Suara yang sedang diminta; diambil oleh pemutar lalu dikosongkan. */
     int bunyi;
     private char tombolKetik;
@@ -88,7 +92,7 @@ class Cat {
     }
 
     private void urusLelucon(float dt) {
-        if (baju != BADUT || state == TIDUR || state == NGETIK) {
+        if (baju != BADUT || state == TIDUR || state == NGETIK || state == BERTENGKAR) {
             lelucon = null;
             sisaLelucon = 0;
             jedaLelucon = 1;
@@ -434,6 +438,20 @@ class Cat {
         }
         timer -= dt;
         sisaTekan -= dt;
+        if (state == BERTENGKAR) {
+            jedaTengkar -= dt;
+            if (jedaTengkar <= 0 && timer > 1.5f) {
+                bunyi = TENGKAR;
+                jedaTengkar = 1.1f + acak.nextFloat() * 0.6f;
+            }
+            if (timer <= 0) {
+                state = DUDUK;
+                timer = 5;
+                lawan = null;
+                bunyi = MEONG;
+            }
+            return;
+        }
         if (state == NGETIK) {
             if (timer <= 0) {
                 state = DUDUK;
@@ -826,6 +844,90 @@ class Cat {
         }
     }
 
+    /** Kucing lain datang menantang. */
+    void bertengkar() {
+        if (state == ANGKAT || state == JATUH) return;
+        jenisLawan = (jenis + 1 + acak.nextInt(JENIS.length - 1)) % JENIS.length;
+        lawan = new Cat();
+        state = BERTENGKAR;
+        timer = 10;
+        jedaTengkar = 0;
+        ball = false;
+        dir = 1;
+        if (bebas) x = Math.max(300 * s, Math.min(w - 800 * s, x));
+    }
+
+    private void gambarTengkar(Canvas c) {
+        final float xAsli = x, sAsli = s;
+        final int stateAsli = state, jenisAsli = jenis, bajuAsli = baju;
+        if (!bebas) { // di layar aplikasi dua kucing harus muat
+            s = Math.min(s, w / 1150f);
+            x = 300 * s;
+        }
+        final float x0 = x, sk = s;
+        boolean kabur = timer < 2;
+        float maju = kabur ? 0 : Math.max(0, (float) Math.sin(t * 7)) * 45 * sk;
+        float balas = kabur ? 0 : Math.max(0, (float) Math.sin(t * 7 + Math.PI)) * 45 * sk;
+
+        state = DUDUK;
+        galak = true;
+        dir = 1;
+        x = x0 + maju;
+        draw(c);
+
+        lawan.bebas = true;
+        lawan.s = sk;
+        lawan.y = y;
+        lawan.t = t + 1.3f;
+        lawan.galak = !kabur;
+        lawan.state = kabur ? JALAN : DUDUK;
+        lawan.dir = kabur ? 1 : -1;
+        lawan.x = x0 + 500 * sk - balas + (kabur ? (2 - timer) * 420 * sk : 0);
+        jenis = jenisLawan;
+        baju = 0;
+        lawan.draw(c);
+        jenis = jenisAsli;
+        baju = bajuAsli;
+
+        c.save();
+        c.translate(x0, y);
+        c.scale(sk, sk);
+        p.setStyle(Paint.Style.FILL);
+        p.setTextSize(62);
+        if (kabur) {
+            p.setColor(0xFFFFD23F);
+            c.drawText("Aku menang!", -90, -430, p);
+        } else {
+            boolean giliran = ((int) (t * 1.6f) & 1) == 0;
+            p.setColor(0xFFFF5252);
+            c.drawText(giliran ? "HSSS!" : "MIAWW!", giliran ? -100 : 420, -430, p);
+            // cakaran bergantian
+            boolean aku = maju > 20 * sk, dia = balas > 20 * sk;
+            if (aku || dia) {
+                float cx = aku ? 275 : 235, arah = aku ? 1 : -1;
+                for (int i = -1; i <= 1; i++) {
+                    line(c, cx - arah * 30, -150 + i * 30, cx + arah * 40, -105 + i * 30, 9, 0xFFFFFFFF);
+                }
+            }
+            if (t % 3 < 0.9f) { // debu perkelahian
+                for (int i = 0; i < 7; i++) {
+                    float a = t * 9 + i * 0.9f;
+                    oval(c, 250 + (float) Math.cos(a) * 90, -45 + (float) Math.sin(a * 1.3f) * 35, 40, 32, 0xCCCFD8DC);
+                }
+                for (int i = 0; i < 4; i++) {
+                    float a = t * 5 + i * 1.6f, gx = 250 + (float) Math.cos(a) * 120, gy = -70 + (float) Math.sin(a) * 75;
+                    triangle(c, gx - 15, gy + 8, gx + 15, gy + 8, gx, gy - 18, 0xFFFFD23F);
+                    triangle(c, gx - 15, gy - 8, gx + 15, gy - 8, gx, gy + 18, 0xFFFFD23F);
+                }
+            }
+        }
+        c.restore();
+        galak = false;
+        state = stateAsli;
+        x = xAsli;
+        s = sAsli;
+    }
+
     private void hidangan(Canvas c) {
         c.save();
         c.translate(0, -14);
@@ -1045,6 +1147,10 @@ class Cat {
     }
 
     void draw(Canvas c) {
+        if (state == BERTENGKAR) {
+            gambarTengkar(c);
+            return;
+        }
         final int pink = 0xFFFF7B93;
         boolean lari = state == OLAHRAGA;
         boolean jalan = state == JALAN || state == KEJAR || lari;
@@ -1115,7 +1221,7 @@ class Cat {
         c.save();
         c.translate(-(rx - 132) * 0.4f, 0);
         ekor(c, turun, kibas, 46, bayang);
-        ekor(c, turun, kibas, 36, warnaEkor);
+        ekor(c, turun, kibas, galak ? 62 : 36, warnaEkor);
         oval(c, -188 + kibas, -250 + turun, 19, 19, ujungEkor);
         c.restore();
 
@@ -1140,6 +1246,13 @@ class Cat {
             for (int i = 0; i < 3; i++) {
                 float gx = -40 - (100 - i * 36) * lebar;
                 line(c, gx, cy - ry * 0.65f, gx - 24, cy + ry * 0.2f, 15, oren);
+            }
+        }
+        if (galak) { // bulu punggung berdiri
+            for (int i = 0; i < 7; i++) {
+                double sudut = Math.toRadians(198 + i * 17);
+                float px = -40 + (float) Math.cos(sudut) * rx, py = cy + (float) Math.sin(sudut) * ry;
+                triangle(c, px - 24, py + 14, px + 24, py + 6, px - 16, py - 44, putih);
             }
         }
         if (baju != 0) pakaian(c, -40, cy, rx, ry, lebar, turun, kain);
@@ -1212,6 +1325,17 @@ class Cat {
             c.drawBitmap(topiAdat, null, r, p);
         }
         aksesori(c);
+        if (galak) {
+            int alis = jenis == 7 ? 0xFFFFE0B2 : 0xFF2A140C;
+            line(c, -80, -164, -12, -136, 15, alis);
+            line(c, 104, -164, 38, -136, 15, alis);
+            if (((int) (t * 3) & 1) == 0) {
+                oval(c, 12, -30, 30, 24, 0xFF4A0E12);
+                oval(c, 12, -18, 17, 9, 0xFFE57373);
+                triangle(c, -10, -46, 4, -48, -3, -26, 0xFFFFFFFF);
+                triangle(c, 20, -48, 34, -46, 27, -26, 0xFFFFFFFF);
+            }
+        }
         if (lari) { // keringat
             float tetes = (t * 90) % 60;
             oval(c, -105, -120 + tetes, 9, 14, 0xFF81D4FA);
