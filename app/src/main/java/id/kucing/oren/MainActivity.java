@@ -33,7 +33,8 @@ public class MainActivity extends Activity {
 
         baris(root, tombol("Munculkan di home screen", () -> panggil(null)),
                 tombol("Sembunyikan", () -> stopService(new Intent(this, PetService.class))));
-        baris(root, tombol("Beri makan", () -> catView.cat.makan()),
+        baris(root, tombol("Beri makan", () -> new AlertDialog.Builder(this).setTitle("Beri makan")
+                        .setItems(Cat.MAKANAN, (d, n) -> catView.cat.makan(n)).show()),
                 tombol("Olahraga", () -> catView.cat.olahraga()));
         baris(root, tombol("Ganti kucing", () -> pilih("Pilih kucing", "jenis", Cat.JENIS)),
                 tombol("Ganti baju", () -> lemari()));

@@ -22,7 +22,7 @@ class Cat {
     /** Geser topi mengikuti tinggi kepala. */
     static final float[] TOPI = {0, -8, -28, -12, -48, -18, -6, -12};
     static final String[] BERAT = {"Langsing", "Gemuk 1", "Gemuk 2", "Gemuk 3", "Obes"};
-    /** Lemak tiap kucing, 0..12. Setiap 3 = naik satu tahap. */
+    /** Lemak tiap kucing = jumlah makan yang belum dibakar, 0..15. */
     static final float[] LEMAK = new float[8];
     static boolean lemakBerubah;
     static int jenis;
@@ -38,7 +38,10 @@ class Cat {
         for (int i = 0; i < nama.length; i++) nama[i] = BAJU[ISI[kategori][i]];
         return nama;
     }
-    static final String[] MAINAN = {"Bola benang", "Tikus mainan", "Tongkat bulu", "Ikan", "Laser merah"};
+    static final String[] MAINAN = {"Bola benang", "Tikus mainan", "Tongkat bulu", "Ikan mainan", "Laser merah",
+            "Bola sepak", "Kupu-kupu"};
+    static final String[] MAKANAN = {"Ikan", "Makanan kucing", "Ayam goreng", "Susu", "Sosis", "Kue"};
+    private int santapan;
     static int baju, mainan;
 
     int state = DUDUK;
@@ -95,12 +98,16 @@ class Cat {
         ball = false;
     }
 
+    static final int[] BATAS = {4, 8, 12, 15};
+
     static int level() {
-        return Math.min(4, (int) (LEMAK[jenis] / 3 + 0.001f));
+        int tahap = 0;
+        for (int batas : BATAS) if (LEMAK[jenis] >= batas - 0.001f) tahap++;
+        return tahap;
     }
 
     static void lemak(float tambah) {
-        float baru = Math.max(0, Math.min(12, LEMAK[jenis] + tambah));
+        float baru = Math.max(0, Math.min(15, LEMAK[jenis] + tambah));
         if (baru != LEMAK[jenis]) lemakBerubah = true;
         LEMAK[jenis] = baru;
     }
@@ -111,7 +118,8 @@ class Cat {
         ball = false;
     }
 
-    void makan() {
+    void makan(int apa) {
+        santapan = apa;
         lemak(1);
         state = MAKAN;
         timer = 4;
@@ -156,8 +164,8 @@ class Cat {
             state = ANGKAT;
             ball = false;
             timer = 1;
-            x = clampX(px + pegangX);
-            y = clampY(py + pegangY);
+            x = clampX(px);
+            y = clampY(py + 390 * s);
         } else if (sentuhan == 2) {
             geser += Math.abs(px - lalu);
             if (geser > 40 * s) {
@@ -173,7 +181,7 @@ class Cat {
         if (sentuhan == 3) {
             state = JATUH;
             vy = 0;
-            jatuhKe = clampY(y + 120 * s);
+            jatuhKe = clampY(y + 60 * s);
             timer = 5;
         }
         sentuhan = 0;
@@ -202,8 +210,7 @@ class Cat {
             return;
         }
         timer -= dt;
-        if (state == OLAHRAGA) lemak(-0.125f * dt);   // dua sesi = turun satu tahap
-        if (state == KEJAR) lemak(-0.02f * dt);
+        if (state == OLAHRAGA) lemak(-0.125f * dt);   // satu sesi = membakar 1,5 kali makan
         float lincah = 1 - 0.12f * level();
         arahY = 0;
         if (ball) {
@@ -215,9 +222,7 @@ class Cat {
         if (state == KEJAR) {
             if (move(ballX, ballY, 420 * s * dt * lincah)) {
                 float arah = ballX < w / 2 ? 1 : -1;
-                if (mainan == 3) {
-                    makan();
-                } else if (mainan == 4) {
+                if (mainan == 4) {
                     ballX = clampX(acak.nextFloat() * w);
                     ballY = clampY(acak.nextFloat() * h);
                 } else {
@@ -494,11 +499,52 @@ class Cat {
         } else if (mainan == 4) { // laser
             oval(c, bx, by - 14 * s, 30 * s, 30 * s, 0x44FF1744);
             oval(c, bx, by - 14 * s, 13 * s, 13 * s, 0xFFFF1744);
+        } else if (mainan == 5) { // bola sepak
+            oval(c, bx, by - 35 * s, 36 * s, 36 * s, 0xFFFFFFFF);
+            oval(c, bx, by - 35 * s, 12 * s, 12 * s, 0xFF222222);
+            for (int i = 0; i < 5; i++) {
+                double a = Math.toRadians(i * 72 - 90);
+                oval(c, bx + (float) Math.cos(a) * 27 * s, by - 35 * s + (float) Math.sin(a) * 27 * s, 7 * s, 7 * s, 0xFF222222);
+            }
+        } else if (mainan == 6) { // kupu-kupu
+            float kepak = 0.55f + 0.45f * Math.abs((float) Math.sin(t * 9)), ky = by - 62 * s;
+            oval(c, bx - 26 * s * kepak, ky - 16 * s, 26 * s * kepak, 25 * s, 0xFFFF9800);
+            oval(c, bx + 26 * s * kepak, ky - 16 * s, 26 * s * kepak, 25 * s, 0xFFFF9800);
+            oval(c, bx - 20 * s * kepak, ky + 17 * s, 19 * s * kepak, 17 * s, 0xFFFFCA28);
+            oval(c, bx + 20 * s * kepak, ky + 17 * s, 19 * s * kepak, 17 * s, 0xFFFFCA28);
+            line(c, bx, ky - 24 * s, bx, ky + 28 * s, 9 * s, 0xFF4E342E);
         } else {
             oval(c, bx, by - 35 * s, 35 * s, 35 * s, 0xFFE8476A);
             line(c, bx - 25 * s, by - 50 * s, bx + 25 * s, by - 20 * s, 5 * s, 0xFFFFB3C1);
             line(c, bx - 30 * s, by - 30 * s, bx + 10 * s, by - 8 * s, 5 * s, 0xFFFFB3C1);
         }
+    }
+
+    private void hidangan(Canvas c) {
+        c.save();
+        c.translate(0, -14);
+        if (santapan == 3) { // susu
+            oval(c, 112, -40, 60, 17, 0xFFFFFFFF);
+        } else if (santapan == 5) { // kue
+            kotak(c, 75, -75, 148, -35, 0xFFFFCC80);
+            kotak(c, 75, -80, 148, -66, 0xFFF06292);
+            oval(c, 112, -90, 11, 11, 0xFFD62839);
+        } else if (santapan == 1) { // butiran makanan kucing
+            for (int i = 0; i < 9; i++) oval(c, 76 + (i % 5) * 18 + (i / 5) * 9, -46 - (i / 5) * 13, 11, 9, i % 2 == 0 ? 0xFF8D5524 : 0xFFB5773A);
+        } else if (santapan == 2) { // ayam goreng
+            line(c, 122, -52, 156, -82, 13, 0xFFFFF3E0);
+            oval(c, 160, -85, 11, 11, 0xFFFFF3E0);
+            oval(c, 108, -48, 40, 26, 0xFFD9902F);
+        } else if (santapan == 4) { // sosis
+            line(c, 78, -46, 146, -56, 28, 0xFFC65B3C);
+            line(c, 88, -53, 134, -60, 6, 0x66FFFFFF);
+        } else { // ikan
+            oval(c, 110, -52, 50, 20, 0xFF64B5F6);
+            triangle(c, 82, -52, 56, -72, 56, -34, 0xFF64B5F6);
+            oval(c, 138, -56, 5, 5, 0xFF222222);
+        }
+        c.restore();
+        oval(c, 112, -22, 68, 26, santapan == 3 ? 0xFF1E88E5 : 0xFFD62839);
     }
 
     private void ekor(Canvas c, float turun, float kibas, float tebal, int color) {
@@ -513,71 +559,73 @@ class Cat {
     }
 
     /** Baju mengikuti bentuk badan persis, berhenti di garis pinggang. */
-    private void pakaian(Canvas c, float cy, float rx, float ry, float lebar, float turun, int kain) {
+    private void pakaian(Canvas c, float cx, float cy, float rx, float ry, float lebar, float turun, int kain) {
+        final boolean gantung = state == ANGKAT || state == JATUH;
         final int lvl = level();
         float tepi = cy + ry * 0.68f;
         c.save();
         c.clipRect(-400, -600, 400, tepi);
-        oval(c, -95 * lebar, -88 - lvl * 6 + turun, 74 * lebar, 68 * (1 + 0.1f * lvl), kain);
-        oval(c, -40, cy, rx + 3, ry + 3, kain);
-        if (baju == 4) sabuk(c, cy, rx, ry, cy + ry * 0.2f, 16, 0xFFFFD93D);
+        if (gantung) oval(c, cx, cy + ry * 0.3f, rx * 1.08f + 3, ry * 0.66f + 3, kain);
+        else oval(c, -95 * lebar, -88 - lvl * 6 + turun, 74 * lebar, 68 * (1 + 0.1f * lvl), kain);
+        oval(c, cx, cy, rx + 3, ry + 3, kain);
+        if (baju == 4) sabuk(c, cx, cy, rx, ry, cy + ry * 0.2f, 16, 0xFFFFD93D);
         if (baju == 10) {
-            for (float gx = -40 - rx * 0.7f; gx < -40 + rx; gx += 42) garisTegak(c, gx, cy, rx, ry, tepi, 13, 0xFFF4F4F4);
+            for (float gx = cx - rx * 0.7f; gx < cx + rx; gx += 42) garisTegak(c, gx, cx, cy, rx, ry, tepi, 13, 0xFFF4F4F4);
         }
         if (baju == 19) { // flanel kotak-kotak
-            for (float gx = -40 - rx + 26; gx < -40 + rx; gx += 44) garisTegak(c, gx, cy, rx, ry, tepi, 12, 0x55202020);
-            for (float gy = cy - ry + 24; gy < tepi; gy += 36) sabuk(c, cy, rx, ry, gy, 9, 0x55FFF3C4);
+            for (float gx = cx - rx + 26; gx < cx + rx; gx += 44) garisTegak(c, gx, cx, cy, rx, ry, tepi, 12, 0x55202020);
+            for (float gy = cy - ry + 24; gy < tepi; gy += 36) sabuk(c, cx, cy, rx, ry, gy, 9, 0x55FFF3C4);
         }
         if (baju == 20) { // piyama bintik
             for (int i = 0; i < 18; i++) {
-                float gx = -40 - rx * 0.85f + (i % 6) * rx * 0.34f + (i / 6) * 14;
+                float gx = cx - rx * 0.85f + (i % 6) * rx * 0.34f + (i / 6) * 14;
                 float gy = cy - ry * 0.55f + (i / 6) * ry * 0.45f;
-                float u = (gx + 40) / (rx - 8), v = (gy - cy) / (ry - 8);
+                float u = (gx - cx) / (rx - 8), v = (gy - cy) / (ry - 8);
                 if (u * u + v * v < 1) oval(c, gx, gy, 7, 7, 0xFFFFFFFF);
             }
         }
         if (baju == 17) { // kaos bergambar hati
-            float hx = -40 - rx * 0.5f, hy = cy - ry * 0.1f;
+            float hx = cx - rx * 0.5f, hy = cy - ry * 0.1f;
             oval(c, hx - 13, hy, 15, 15, 0xFFFFFFFF);
             oval(c, hx + 13, hy, 15, 15, 0xFFFFFFFF);
             triangle(c, hx - 27, hy + 5, hx + 27, hy + 5, hx, hy + 36, 0xFFFFFFFF);
         }
-        if (baju == 18) line(c, -40 - rx * 0.55f, cy + ry * 0.3f, -40 + rx * 0.2f, cy + ry * 0.3f, 30, 0x30000000);
-        if (baju == 16) line(c, -40 - rx * 0.5f, cy + ry * 0.2f, -40 + rx * 0.3f, cy + ry * 0.25f, ry * 0.5f, 0xFF8D6E63);
-        if (baju == 21) sabuk(c, cy, rx, ry, cy + ry * 0.32f, 18, 0xFFC62828);
-        if (baju == 22) oval(c, -40 - rx * 0.3f, cy + ry * 0.15f, rx * 0.4f, ry * 0.35f, 0xFFFFF5F7);
+        if (baju == 18) line(c, cx - rx * 0.55f, cy + ry * 0.3f, cx + rx * 0.2f, cy + ry * 0.3f, 30, 0x30000000);
+        if (baju == 16) line(c, cx - rx * 0.5f, cy + ry * 0.2f, cx + rx * 0.3f, cy + ry * 0.25f, ry * 0.5f, 0xFF8D6E63);
+        if (baju == 21) sabuk(c, cx, cy, rx, ry, cy + ry * 0.32f, 18, 0xFFC62828);
+        if (baju == 22) oval(c, cx - rx * 0.3f, cy + ry * 0.15f, rx * 0.4f, ry * 0.35f, 0xFFFFF5F7);
         // pinggiran bawah
-        sabuk(c, cy, rx, ry, tepi - 5, 11, 0x38000000);
+        sabuk(c, cx, cy, rx, ry, tepi - 5, 11, 0x38000000);
         c.restore();
         if (baju == 1 || baju == 2 || baju == 5 || baju == 11 || baju == 20) {
             int kancing = baju == 1 ? 0xFF78909C : baju == 11 || baju == 20 ? 0xFFFFFFFF : 0xFFFFD23F;
-            for (int i = 0; i < 3; i++) oval(c, -40 - rx * 0.45f + i * rx * 0.3f, cy + ry * 0.14f, 8, 8, kancing);
+            for (int i = 0; i < 3; i++) oval(c, cx - rx * 0.45f + i * rx * 0.3f, cy + ry * 0.14f, 8, 8, kancing);
         }
         if (baju == 23) { // duri punggung dinosaurus
             for (int i = 0; i < 5; i++) {
                 double sudut = Math.toRadians(215 + i * 17);
-                float px = -40 + (float) Math.cos(sudut) * rx, py = cy + (float) Math.sin(sudut) * ry;
+                float px = cx + (float) Math.cos(sudut) * rx, py = cy + (float) Math.sin(sudut) * ry;
                 triangle(c, px - 20, py + 8, px + 20, py - 4, px - 12, py - 34, 0xFFFFCA28);
             }
         }
         if (lvl >= 3) { // sedikit kerutan karena kekenyangan
             for (int i = 0; i < 2; i++) {
-                float gx = -40 - rx * 0.15f + i * 40;
+                float gx = cx - rx * 0.15f + i * 40;
                 line(c, gx, tepi - 16, gx + 20, tepi - 40, 4, 0x2A000000);
             }
         }
     }
 
     /** Garis mendatar yang tidak keluar dari badan. */
-    private void sabuk(Canvas c, float cy, float rx, float ry, float gy, float tebal, int warna) {
+    private void sabuk(Canvas c, float cx, float cy, float rx, float ry, float gy, float tebal, int warna) {
         float v = (gy - cy) / (ry + 3);
         float setengah = (rx + 3) * (float) Math.sqrt(Math.max(0, 1 - v * v)) - tebal / 2;
-        if (setengah > 0) line(c, -40 - setengah, gy, -40 + setengah, gy, tebal, warna);
+        if (setengah > 0) line(c, cx - setengah, gy, cx + setengah, gy, tebal, warna);
     }
 
     /** Garis tegak yang tidak keluar dari badan. */
-    private void garisTegak(Canvas c, float gx, float cy, float rx, float ry, float tepi, float tebal, int warna) {
-        float u = (gx + 40) / (rx + 3);
+    private void garisTegak(Canvas c, float gx, float cx, float cy, float rx, float ry, float tepi, float tebal, int warna) {
+        float u = (gx - cx) / (rx + 3);
         float setengah = (ry + 3) * (float) Math.sqrt(Math.max(0, 1 - u * u)) - tebal / 2;
         float bawah = Math.min(cy + setengah, tepi - tebal / 2);
         if (setengah > 0 && bawah > cy - setengah) line(c, gx, cy - setengah, gx, bawah, tebal, warna);
@@ -589,6 +637,68 @@ class Cat {
         oval(c, ujung + 8, -14 - angkat, 29, 18, warna);
         line(c, ujung + 14, -12 - angkat, ujung + 14, -1 - angkat, 3, 0x40000000);
         line(c, ujung + 27, -13 - angkat, ujung + 27, -4 - angkat, 3, 0x40000000);
+    }
+
+    /** Digendong di tengkuk: badan, tangan, kaki, dan ekor menjuntai ke bawah. */
+    private void gantung(Canvas c, int putih, int bayang, int corak, int ujungEkor, int warnaEkor, int kain) {
+        final int lvl = level();
+        final float lebar = 1 + 0.25f * lvl;
+        float ayun = (float) Math.sin(t * 3);
+        float rx = 80 * lebar, ry = 122 + 2 * lvl, cy = -92;
+        float tebal = 38 + 4 * lvl;
+        final int garis = 0x50000000;
+
+        // ekor lemas
+        path.reset();
+        path.moveTo(-rx * 0.5f, -10);
+        path.quadTo(-rx - 85, 25, -rx * 0.75f - 40 + ayun * 18, 90);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(36);
+        p.setColor(warnaEkor);
+        c.drawPath(path, p);
+        oval(c, -rx * 0.75f - 40 + ayun * 18, 90, 18, 18, ujungEkor);
+        if (baju == 12) triangle(c, 0, -230, -rx - 90, 5 + ayun * 12, rx + 90, 5 - ayun * 12, 0xFFD62839);
+
+        // kaki belakang menjuntai panjang
+        for (int sisi = -1; sisi <= 1; sisi += 2) {
+            float ux = sisi * rx * 0.66f + ayun * 11, uy = 78 + sisi * ayun * 6;
+            line(c, sisi * rx * 0.48f, -5, ux, uy, tebal + 14, garis);
+            line(c, sisi * rx * 0.48f, -5, ux, uy, tebal + 8, sisi < 0 ? bayang : putih);
+            telapak(c, ux, uy + 7, sisi < 0 ? bayang : putih);
+        }
+
+        // leher yang tertarik karena diangkat di tengkuk
+        line(c, 0, -255, 0, -180, 92 + 14 * lvl, baju == 0 ? putih : kain);
+
+        // badan memanjang, perut melorot
+        oval(c, 0, cy + ry * 0.3f, rx * 1.08f, ry * 0.66f, putih);
+        oval(c, 0, cy, rx, ry, putih);
+        oval(c, 0, cy + ry * 0.35f, rx * 0.62f, ry * 0.45f, 0x22FFFFFF);
+        if (jenis == 2 || jenis == 6) {
+            for (int i = 0; i < 3; i++) line(c, -rx * 0.9f, cy - 20 + i * 36, -rx * 0.45f, cy - 6 + i * 36, 14, corak);
+        } else if (jenis == 0 || jenis == 1 || jenis == 5) {
+            oval(c, -rx * 0.55f, cy + 5, rx * 0.34f, ry * 0.3f, corak);
+        }
+        if (baju != 0) pakaian(c, 0, cy, rx, ry, lebar, 0, kain);
+
+        // tangan menjuntai dari pundak, telapak ke bawah
+        for (int sisi = -1; sisi <= 1; sisi += 2) {
+            float ux = sisi * rx * 0.46f + ayun * 8, uy = -38 - sisi * ayun * 6;
+            float px = sisi * rx * 0.74f, py = -165;
+            line(c, px, py, ux, uy, tebal + 6, garis);
+            line(c, px, py, ux, uy, tebal, baju == 0 ? putih : kain);
+            line(c, (px + ux) / 2, (py + uy) / 2, ux, uy, tebal - 3, putih);
+            oval(c, ux, uy + 7, 27, 25, garis);
+            telapak(c, ux, uy + 6, putih);
+        }
+    }
+
+    /** Telapak kaki yang menghadap ke bawah, dengan garis jari. */
+    private void telapak(Canvas c, float px, float py, int warna) {
+        oval(c, px, py, 24, 22, warna);
+        line(c, px - 8, py + 8, px - 8, py + 18, 3, 0x55000000);
+        line(c, px + 8, py + 8, px + 8, py + 18, 3, 0x55000000);
     }
 
     void draw(Canvas c) {
@@ -648,11 +758,21 @@ class Cat {
         float cy = -112 - (ry - 74) * 0.72f + turun;
         tebalKaki = 40 + 4 * lvl;
 
+        final int[] warnaBaju = {0, 0xFFFFFFFF, 0xFF1F3A93, 0xFFF4F4F4, 0xFFC0392B, 0xFF22304A,
+                0xFFE8ECF0, 0xFF5B8C5A, 0xFF8E2C8E, 0xFF3B2A78, 0xFF3A3A3A, 0xFFC62828, 0xFF1E63D6, 0xFFFF8FB1,
+                0xFF7A1631, 0xFF9ED8E0, 0xFF558B2F,
+                0xFFFF7043, 0xFF7E57C2, 0xFFC0392B, 0xFF90CAF9, 0xFF2A2A30, 0xFFFFD1DC, 0xFF66BB6A};
+        final int kain = baju == 0 ? putih : warnaBaju[baju];
+        final int warnaEkor = jenis == 2 || jenis == 1 ? oren : putih;
+
+        if (angkat) {
+            gantung(c, putih, bayang, oren, ujungEkor, warnaEkor, kain);
+        } else {
         // ekor melengkung, ikut mundur kalau badan membesar
         c.save();
         c.translate(-(rx - 132) * 0.4f, 0);
         ekor(c, turun, kibas, 46, bayang);
-        ekor(c, turun, kibas, 36, jenis == 2 || jenis == 1 ? oren : putih);
+        ekor(c, turun, kibas, 36, warnaEkor);
         oval(c, -188 + kibas, -250 + turun, 19, 19, ujungEkor);
         c.restore();
 
@@ -664,12 +784,6 @@ class Cat {
             float kepak = (float) Math.sin(t * 6) * 15;
             triangle(c, 20, -170 - lvl * 22 + turun, -235 - lvl * 14, -135 + turun + kepak, -150, -30 + turun / 2, 0xFFD62839);
         }
-        final int[] warnaBaju = {0, 0xFFFFFFFF, 0xFF1F3A93, 0xFFF4F4F4, 0xFFC0392B, 0xFF22304A,
-                0xFFE8ECF0, 0xFF5B8C5A, 0xFF8E2C8E, 0xFF3B2A78, 0xFF3A3A3A, 0xFFC62828, 0xFF1E63D6, 0xFFFF8FB1,
-                0xFF7A1631, 0xFF9ED8E0, 0xFF558B2F,
-                0xFFFF7043, 0xFF7E57C2, 0xFFC0392B, 0xFF90CAF9, 0xFF2A2A30, 0xFFFFD1DC, 0xFF66BB6A};
-        final int kain = baju == 0 ? putih : warnaBaju[baju];
-
         // badan berbulu, ukurannya sesuai berat
         oval(c, -95 * lebar, -88 - lvl * 6 + turun, 72 * lebar, 66 * (1 + 0.1f * lvl), bayang);
         oval(c, -40, cy, rx, ry, putih);
@@ -685,7 +799,7 @@ class Cat {
                 line(c, gx, cy - ry * 0.65f, gx - 24, cy + ry * 0.2f, 15, oren);
             }
         }
-        if (baju != 0) pakaian(c, cy, rx, ry, lebar, turun, kain);
+        if (baju != 0) pakaian(c, -40, cy, rx, ry, lebar, turun, kain);
 
         if (!tidur) {
             kaki(c, -135, ayun, putih);
@@ -708,10 +822,17 @@ class Cat {
         }
         if (lvl >= 3 && baju == 0) oval(c, 68, -92 - lvl * 12 + turun, 56 + lvl * 8, 24, bayang); // dagu lipat
 
+        }
+
         // kepala dari foto
         c.save();
-        c.translate(65, (tidur ? -55 : state == MAKAN ? -95 + Math.abs((float) Math.sin(t * 9)) * 22 : -125) + napas - lvl * 12);
-        c.rotate(tidur ? 14 : state == SENANG ? (float) Math.sin(t * 4) * 8 : ayun * 4);
+        if (angkat) {
+            c.translate(0, -235);
+            c.rotate((float) Math.sin(t * 3) * 3);
+        } else {
+            c.translate(65, (tidur ? -55 : state == MAKAN ? -95 + Math.abs((float) Math.sin(t * 9)) * 22 : -125) + napas - lvl * 12);
+            c.rotate(tidur ? 14 : state == SENANG ? (float) Math.sin(t * 4) * 8 : ayun * 4);
+        }
         if (jenis == 3) {
             telinga(c, -92, -130, -100, -232, -22, -182, w_[4]);
             telinga(c, 118, -130, 130, -232, 50, -182, w_[4]);
@@ -745,10 +866,11 @@ class Cat {
         }
         if (baju == 12) oval(c, 10, 38, 22, 22, 0xFFFFD23F);
         c.restore();
-        if (state == MAKAN) { // mangkuk berisi ikan
-            oval(c, 110, -52, 50, 20, 0xFF64B5F6);
-            triangle(c, 82, -52, 56, -72, 56, -34, 0xFF64B5F6);
-            oval(c, 112, -22, 68, 26, 0xFFD62839);
+        if (state == MAKAN) {
+            c.save();
+            c.translate(45, 0);
+            hidangan(c);
+            c.restore();
         }
         c.restore();
 
@@ -761,7 +883,7 @@ class Cat {
         if (state == MAKAN || state == ANGKAT || lari) {
             p.setColor(0xFFFFFFFF);
             String kata = state == ANGKAT ? "Meong!" : lari ? "Semangat!" : lvl == 0 ? "Nyam nyam!" : BERAT[lvl] + "!";
-            c.drawText(kata, -130, -430, p);
+            c.drawText(kata, angkat ? -80 : -130, angkat ? -595 : -430, p);
         }
         if (state == SENANG) {
             for (int i = 0; i < 3; i++) {

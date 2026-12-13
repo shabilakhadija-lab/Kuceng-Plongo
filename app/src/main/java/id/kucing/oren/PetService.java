@@ -141,9 +141,11 @@ public class PetService extends Service {
 
     private void taruhKucing() {
         posKucing.width = (int) (560 * cat.s);
-        posKucing.height = (int) (640 * cat.s);
+        // saat digendong butuh ruang lebih tinggi
+        float atas = cat.state == Cat.ANGKAT || cat.state == Cat.JATUH ? 660 : 560;
+        posKucing.height = (int) ((atas + 140) * cat.s);
         posKucing.x = (int) (cat.x - 280 * cat.s);
-        posKucing.y = (int) (cat.y - 560 * cat.s);
+        posKucing.y = (int) (cat.y - atas * cat.s);
     }
 
     private void taruhMainan() {
@@ -182,11 +184,14 @@ public class PetService extends Service {
 
     // ---- menu tekan lama ----
     private void bukaMenu() {
-        tampil(Cat.JENIS[Cat.jenis] + " - " + Cat.BERAT[Cat.level()], new String[]{"Beri makan", "Olahraga",
+        tampil(Cat.JENIS[Cat.jenis] + " - " + Cat.BERAT[Cat.level()]
+                + " (makan " + Math.round(Cat.LEMAK[Cat.jenis]) + "x)", new String[]{"Beri makan", "Olahraga",
                 "Mainan", "Ganti baju", "Ganti kucing", "Tidur dulu", "Sembunyikan kucing"}, nomor -> {
             if (nomor == 0) {
-                tutupMenu();
-                cat.makan();
+                tampil("Beri makan", Cat.MAKANAN, n -> {
+                    tutupMenu();
+                    cat.makan(n);
+                });
             } else if (nomor == 1) {
                 tutupMenu();
                 cat.olahraga();
