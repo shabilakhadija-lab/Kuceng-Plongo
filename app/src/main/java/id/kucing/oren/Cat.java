@@ -12,9 +12,17 @@ import java.util.Random;
 class Cat {
     static final int DUDUK = 0, JALAN = 1, TIDUR = 2, KEJAR = 3, SENANG = 4, MAKAN = 5, ANGKAT = 6, JATUH = 7;
 
-    static Bitmap foto;
+    static final Bitmap[] KEPALA = new Bitmap[5];
+    static Bitmap topiAdat;
+    static final String[] JENIS = {"Oren Imut", "Senyum Sopan", "Si Gembul", "Putih Minang", "Alien Hijau"};
+    /** Letak foto kepala: kiri, atas, kanan, bawah. Mata semua kucing sejajar. */
+    static final float[][] LETAK = {{-150, -185, 150, 34}, {-112, -255, 156, 33}, {-143, -297, 154, 42},
+            {-135, -232, 182, 88}, {-151, -303, 129, -1}};
+    /** Geser topi mengikuti tinggi kepala. */
+    static final float[] TOPI = {0, -8, -28, -12, -48};
+    static int jenis;
     static final String[] BAJU = {"Tanpa baju", "Dokter", "Polisi", "Koki", "Pemadam", "Pilot",
-            "Astronot", "Guru", "Raja", "Penyihir", "Bajak Laut", "Santa", "Superhero", "Ulang Tahun"};
+            "Astronot", "Guru", "Raja", "Penyihir", "Bajak Laut", "Santa", "Superhero", "Ulang Tahun", "Adat Minang"};
     static final String[] MAINAN = {"Bola benang", "Tikus mainan", "Tongkat bulu", "Ikan", "Laser merah"};
     static final String[] BULU = {"Asli", "Oren", "Hitam", "Abu-abu", "Putih", "Cokelat", "Pink", "Biru"};
     static int baju, mainan, bulu;
@@ -49,12 +57,27 @@ class Cat {
     }
 
     boolean isOnCat(float px, float py) {
-        return Math.abs(px - x) < 220 * s && py > y - 340 * s && py < y + 40 * s;
+        return Math.abs(px - x) < 220 * s && py > y - 430 * s && py < y + 40 * s;
+    }
+
+    /** true kalau jari masih menahan kucing tanpa bergeser: saatnya membuka menu. */
+    boolean tahan() {
+        if (sentuhan != 1) return false;
+        sentuhan = 0;
+        state = DUDUK;
+        timer = 6;
+        return true;
     }
 
     void pet() {
         state = SENANG;
         timer = 2.5f;
+        ball = false;
+    }
+
+    void tidur() {
+        state = TIDUR;
+        timer = 20;
         ball = false;
     }
 
@@ -95,7 +118,7 @@ class Cat {
     void geserJari(float px, float py) {
         if (sentuhan == 0) return;
         float dx = px - awalX, dy = py - awalY;
-        if (sentuhan == 1 && Math.hypot(dx, dy) > 30 * s) {
+        if (sentuhan == 1 && Math.hypot(dx, dy) > Math.max(30 * s, 28)) {
             sentuhan = -dy > Math.abs(dx) ? 3 : 2;
         }
         if (sentuhan == 3) {
@@ -136,7 +159,7 @@ class Cat {
 
     void update(float dt) {
         t += dt;
-        if (state == ANGKAT) return;
+        if (state == ANGKAT || sentuhan == 1) return;
         if (state == JATUH) {
             vy += 2600 * s * dt;
             y += vy * dt;
@@ -251,7 +274,7 @@ class Cat {
     /** Telinga berujung membulat: pangkal luar, puncak, pangkal dalam. */
     private void telinga(Canvas c, float x1, float y1, float px, float py, float x2, float y2) {
         final int[] luar = {0xFFDFA76C, 0xFFE8913A, 0xFF302D34, 0xFF80868E, 0xFFEDEDED, 0xFF825535, 0xFFEFA5BD, 0xFF7FA5DA};
-        lengkung(c, x1, y1, px, py, x2, y2, luar[bulu]);
+        lengkung(c, x1, y1, px, py, x2, y2, bulu == 0 && jenis == 3 ? 0xFFE4DED4 : luar[bulu]);
         float mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
         lengkung(c, mx + (x1 - mx) * 0.6f, my + (y1 - my) * 0.6f, mx + (px - mx) * 0.76f, my + (py - my) * 0.76f,
                 mx + (x2 - mx) * 0.6f, my + (y2 - my) * 0.6f, 0xFFEFAFA0);
@@ -297,6 +320,9 @@ class Cat {
 
     private void aksesori(Canvas c) {
         final int emas = 0xFFFFD23F, putih = 0xFFFFFFFF, hitam = 0xFF222222, merah = 0xFFD62839;
+        float geser = TOPI[jenis];
+        c.save();
+        if (baju != 7 && baju != 12) c.translate(0, geser);
         switch (baju) {
             case 1: // dokter
                 kotak(c, -45, -215, 75, -168, putih);
@@ -367,8 +393,10 @@ class Cat {
                 oval(c, 14, -188, 100, 40, hitam);
                 kotak(c, -86, -188, 114, -168, hitam);
                 oval(c, 14, -198, 16, 14, putih);
-                line(c, -110, -160, 110, -100, 6, hitam);
-                oval(c, 64, -117, 30, 28, hitam);
+                c.translate(0, -geser);
+                line(c, -100, -165 + geser / 2, 110, -100, 6, hitam);
+                oval(c, 64, -117, 32, 29, hitam);
+                c.translate(0, geser);
                 break;
             case 11: // santa
                 triangle(c, -55, -175, 85, -175, 105, -285, merah);
@@ -376,14 +404,18 @@ class Cat {
                 oval(c, 105, -285, 24, 24, putih);
                 break;
             case 12: // superhero: topeng mata
+                line(c, -100, -125, -68, -118, 12, 0xFF0D47A1);
+                line(c, 92, -118, 128, -125, 12, 0xFF0D47A1);
+                line(c, -6, -122, 30, -122, 14, 0xFF0D47A1);
                 for (float ex : new float[]{-39, 64}) {
                     p.setStyle(Paint.Style.STROKE);
-                    p.setStrokeWidth(20);
-                    p.setColor(0xFF1E63D6);
-                    r.set(ex - 36, -150, ex + 36, -86);
+                    p.setStrokeWidth(17);
+                    p.setColor(0xFF0D47A1);
+                    r.set(ex - 33, -143, ex + 33, -93);
                     c.drawOval(r, p);
                 }
-                oval(c, 10, 35, 24, 24, emas);
+                triangle(c, -66, -138, -90, -168, -36, -148, 0xFF0D47A1);
+                triangle(c, 91, -138, 115, -168, 61, -148, 0xFF0D47A1);
                 break;
             case 13: // ulang tahun
                 triangle(c, -30, -175, 60, -175, 15, -285, 0xFFFF5C8A);
@@ -392,6 +424,7 @@ class Cat {
                 oval(c, 15, -285, 16, 16, emas);
                 break;
         }
+        c.restore();
     }
 
     void gambarMainan(Canvas c) {
@@ -420,10 +453,23 @@ class Cat {
         }
     }
 
+    private void ekor(Canvas c, float turun, float kibas, float tebal, int color) {
+        path.reset();
+        path.moveTo(-145, -110 + turun);
+        path.quadTo(-245, -125 + turun, -188 + kibas, -250 + turun);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(tebal);
+        p.setColor(color);
+        c.drawPath(path, p);
+    }
+
     private void kaki(Canvas c, float kx, float ayun, int warna) {
         float ujung = kx + ayun * 32, angkat = Math.max(0, ayun) * 14;
         line(c, kx, -90, ujung, -20 - angkat, 40, warna);
-        oval(c, ujung + 8, -14 - angkat, 28, 16, warna);
+        oval(c, ujung + 8, -14 - angkat, 29, 18, warna);
+        line(c, ujung + 14, -12 - angkat, ujung + 14, -1 - angkat, 3, 0x40000000);
+        line(c, ujung + 27, -13 - angkat, ujung + 27, -4 - angkat, 3, 0x40000000);
     }
 
     void draw(Canvas c) {
@@ -433,12 +479,24 @@ class Cat {
         boolean angkat = state == ANGKAT || state == JATUH;
         boolean panjat = jalan && Math.abs(arahY) > 0.7f;
         boolean tidur = state == TIDUR;
-        final int[][] warna = { // badan, bayangan, corak, ujung ekor
-                {0xFFF6EAD6, 0xFFE4D3B8, 0xFFE0A465, 0xFFC9854A}, {0xFFF2A14A, 0xFFD9873A, 0xFFD9700A, 0xFFB85C05},
-                {0xFF36333A, 0xFF242228, 0xFF4A4650, 0xFF5A5660}, {0xFF9AA0A8, 0xFF80868E, 0xFF6D737C, 0xFF565C65},
-                {0xFFFBFBFB, 0xFFE2E2E2, 0xFFF0F0F0, 0xFFD5D5D5}, {0xFF9B6B45, 0xFF825535, 0xFF6E4527, 0xFF55341C},
-                {0xFFFFC1D5, 0xFFEFA5BD, 0xFFFF8FB1, 0xFFE86F95}, {0xFFAFCBF0, 0xFF93B2DD, 0xFF6F99D6, 0xFF4C78BA}};
-        final int putih = warna[bulu][0], bayang = warna[bulu][1], oren = warna[bulu][2], ujungEkor = warna[bulu][3];
+        // warna asli tiap jenis: badan, bayangan, corak, ujung ekor, telinga
+        final int[][] asli = {
+                {0xFFF6EAD6, 0xFFE4D3B8, 0xFFE0A465, 0xFFC9854A, 0xFFDFA76C},
+                {0xFFEDE4DA, 0xFFD5C9BC, 0xFF3A302C, 0xFF2A221F, 0xFFD5C9BC},
+                {0xFFF1EBF2, 0xFFD9D0DC, 0xFF2B2630, 0xFF2B2630, 0xFFD9D0DC},
+                {0xFFEDE9E2, 0xFFD6D0C6, 0xFFE4DED4, 0xFFD6D0C6, 0xFFE4DED4},
+                {0xFFA9CE45, 0xFF8CB233, 0xFF7FA62B, 0xFF6F9422, 0xFFA9CE45}};
+        final int[][] cat_ = { // pilihan warna bulu
+                null, {0xFFF2A14A, 0xFFD9873A, 0xFFD9700A, 0xFFB85C05, 0xFFE8913A},
+                {0xFF36333A, 0xFF242228, 0xFF4A4650, 0xFF5A5660, 0xFF302D34},
+                {0xFF9AA0A8, 0xFF80868E, 0xFF6D737C, 0xFF565C65, 0xFF80868E},
+                {0xFFFBFBFB, 0xFFE2E2E2, 0xFFF0F0F0, 0xFFD5D5D5, 0xFFEDEDED},
+                {0xFF9B6B45, 0xFF825535, 0xFF6E4527, 0xFF55341C, 0xFF825535},
+                {0xFFFFC1D5, 0xFFEFA5BD, 0xFFFF8FB1, 0xFFE86F95, 0xFFEFA5BD},
+                {0xFFAFCBF0, 0xFF93B2DD, 0xFF6F99D6, 0xFF4C78BA, 0xFF7FA5DA}};
+        final int[] w_ = bulu == 0 ? asli[jenis] : cat_[bulu];
+        final int putih = w_[0], bayang = w_[1], oren = w_[2], ujungEkor = w_[3];
+        final float gemuk = jenis == 2 ? 1.16f : 1;
         float irama = t * (state == KEJAR ? 16 : 9);
         float ayun = jalan ? (float) Math.sin(irama) : angkat ? (float) Math.sin(t * 5) * 0.3f : 0;
         float lompat = jalan ? Math.abs(ayun) * 12
@@ -458,12 +516,12 @@ class Cat {
             c.translate(0, 180);
         }
 
-        // ekor
-        float kibas = (float) Math.sin(t * (tidur ? 1 : 4)) * 25;
+        // ekor melengkung
+        float kibas = (float) Math.sin(t * (tidur ? 1 : 4)) * 28;
         float turun = tidur ? 45 : 0;
-        line(c, -145, -115 + turun, -195, -160 + turun, 40, oren);
-        line(c, -195, -160 + turun, -185 + kibas, -240 + turun, 38, oren);
-        oval(c, -185 + kibas, -240 + turun, 19, 19, ujungEkor);
+        ekor(c, turun, kibas, 46, bayang);
+        ekor(c, turun, kibas, 36, jenis == 2 || jenis == 1 ? oren : putih);
+        oval(c, -188 + kibas, -250 + turun, 19, 19, ujungEkor);
 
         // kaki belakang (lebih gelap) lalu kaki depan
         if (!tidur) {
@@ -475,16 +533,32 @@ class Cat {
             triangle(c, 20, -170 + turun, -235, -135 + turun + kepak, -150, -30 + turun / 2, 0xFFD62839);
         }
         final int[] warnaBaju = {0, 0xFFFFFFFF, 0xFF1F3A93, 0xFFF4F4F4, 0xFFC0392B, 0xFF22304A,
-                0xFFE8ECF0, 0xFF5B8C5A, 0xFF8E2C8E, 0xFF3B2A78, 0xFF3A3A3A, 0xFFC62828, 0xFF1E63D6, 0xFFFF8FB1};
+                0xFFE8ECF0, 0xFF5B8C5A, 0xFF8E2C8E, 0xFF3B2A78, 0xFF3A3A3A, 0xFFC62828, 0xFF1E63D6, 0xFFFF8FB1, 0xFF7A1631};
         final int kain = baju == 0 ? putih : warnaBaju[baju];
-        oval(c, -40, -110 + turun, 130, 72 + napas, kain);
+        oval(c, -95, -88 + turun, 72 * gemuk, 66 * gemuk, bayang);          // paha
+        oval(c, -40, -112 + turun, 132, (74 + napas) * gemuk, kain);
+        oval(c, -30, -82 + turun, 100, 38 * gemuk, baju == 0 ? 0x22FFFFFF : 0x18000000);
         if (baju == 0) {
-            oval(c, -85, -140 + turun, 55, 32, oren);
-            oval(c, 5, -158 + turun, 32, 18, oren);
+            if (jenis == 0) {
+                oval(c, -90, -148 + turun, 52, 30, oren);
+                oval(c, -5, -168 + turun, 30, 15, oren);
+            } else if (jenis == 1) {
+                oval(c, -95, -145 + turun, 68, 38, oren);
+            } else if (jenis == 2) {
+                for (int i = 0; i < 3; i++) {
+                    line(c, -140 + i * 34, -158 + turun, -165 + i * 34, -90 + turun, 15, oren);
+                }
+            }
         } else {
-            line(c, -150, -85 + turun, 40, -60 + turun, 9, 0x33000000);
-            if (baju == 4) line(c, -155, -105 + turun, 60, -90 + turun, 16, 0xFFFFD93D);
-            if (baju == 10) for (int i = 0; i < 4; i++) line(c, -130 + i * 40, -160 + turun, -130 + i * 40, -55 + turun, 14, 0xFFF4F4F4);
+            line(c, -150, -80 + turun, 30, -55 + turun, 12, 0x30000000);
+            if (baju == 4) line(c, -158, -105 + turun, 60, -88 + turun, 16, 0xFFFFD93D);
+            if (baju == 10) {
+                for (int i = 0; i < 4; i++) line(c, -128 + i * 38, -165 + turun, -128 + i * 38, -62 + turun, 13, 0xFFF4F4F4);
+            }
+            if (baju == 1 || baju == 2 || baju == 5 || baju == 11) {
+                int kancing = baju == 1 ? 0xFF78909C : baju == 11 ? 0xFFFFFFFF : 0xFFFFD23F;
+                for (int i = 0; i < 3; i++) oval(c, -85 + i * 38, -78 + turun, 8, 8, kancing);
+            }
         }
         if (!tidur) {
             kaki(c, -135, ayun, putih);
@@ -497,20 +571,38 @@ class Cat {
             oval(c, 30, -18, 34, 18, putih);
             oval(c, 95, -18, 34, 18, putih);
         }
-        oval(c, 40, -105 + turun, 68, 66, kain);
+        oval(c, 40, -106 + turun, 70 * gemuk, 68 * gemuk, kain);
+        if (baju == 0) { // jumbai bulu di dada
+            for (int i = 0; i < 4; i++) triangle(c, 5 + i * 22, -70 + turun, 30 + i * 22, -70 + turun, 16 + i * 22, -38 + turun, putih);
+        }
 
         // kepala dari foto
         c.save();
         c.translate(65, (tidur ? -55 : state == MAKAN ? -95 + Math.abs((float) Math.sin(t * 9)) * 22 : -125) + napas);
         c.rotate(tidur ? 14 : state == SENANG ? (float) Math.sin(t * 4) * 8 : ayun * 4);
-        telinga(c, -106, -114, -114, -204, -34, -168);
-        telinga(c, 128, -114, 138, -204, 60, -170);
-        if (foto != null) {
-            r.set(-150, -185, 150, 34);
+        if (jenis == 0) {
+            telinga(c, -106, -114, -114, -204, -34, -168);
+            telinga(c, 128, -114, 138, -204, 60, -170);
+        } else if (jenis == 3) {
+            telinga(c, -92, -130, -100, -232, -22, -182);
+            telinga(c, 118, -130, 130, -232, 50, -182);
+            oval(c, 14, -108, 94, 88, bulu == 0 ? 0xFFD9D3CB : putih);
+        }
+        Bitmap kepala = KEPALA[jenis];
+        if (kepala != null) {
+            float[] l = LETAK[jenis];
+            r.set(l[0], l[1], l[2], l[3]);
             aturWarna();
-            c.drawBitmap(foto, null, r, pFoto);
+            c.drawBitmap(kepala, null, r, pFoto);
+        }
+        // penutup kepala Minang: bawaan Putih Minang, atau kostum untuk semua
+        if (topiAdat != null && (baju == 14 || (baju == 0 && jenis == 3))) {
+            float geser = TOPI[jenis] - (jenis == 3 ? 0 : 12);
+            r.set(-200, -262 + geser, 228, -78 + geser);
+            c.drawBitmap(topiAdat, null, r, p);
         }
         aksesori(c);
+        if (baju == 12) oval(c, 10, 38, 22, 22, 0xFFFFD23F);
         c.restore();
         if (state == MAKAN) { // mangkuk berisi ikan
             oval(c, 110, -52, 50, 20, 0xFF64B5F6);

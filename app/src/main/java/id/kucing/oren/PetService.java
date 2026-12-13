@@ -20,6 +20,11 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.widget.TextView;
+import android.widget.ScrollView;
+import android.widget.LinearLayout;
+import android.widget.Button;
+import android.graphics.drawable.GradientDrawable;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -34,6 +39,10 @@ public class PetService extends Service {
     private View kucing, mainan;
     private WindowManager.LayoutParams posKucing, posMainan;
     private long last;
+    private View menu;
+    private final Runnable tekanLama = () -> {
+        if (cat.tahan()) bukaMenu();
+    };
 
     @Override
     public IBinder onBind(Intent i) {
@@ -64,7 +73,7 @@ public class PetService extends Service {
         Notification n = new Notification.Builder(this, "pet")
                 .setSmallIcon(R.drawable.ikon)
                 .setContentTitle("Kucing lagi main di layar")
-                .setContentText("Ketuk untuk membuka, atau sembunyikan")
+                .setContentText("Tekan lama kucingnya untuk menu")
                 .setContentIntent(buka)
                 .addAction(new Notification.Action.Builder(null, "Sembunyikan", usir).build())
                 .build();
@@ -89,9 +98,17 @@ public class PetService extends Service {
             }
         };
         kucing.setOnTouchListener((v, e) -> {
-            if (e.getAction() == MotionEvent.ACTION_DOWN) cat.sentuh(e.getRawX(), e.getRawY());
-            else if (e.getAction() == MotionEvent.ACTION_MOVE) cat.geserJari(e.getRawX(), e.getRawY());
-            else cat.lepas();
+            if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                if (!cat.isOnCat(e.getRawX(), e.getRawY())) return true;
+                tutupMenu();
+                cat.sentuh(e.getRawX(), e.getRawY());
+                handler.postDelayed(tekanLama, 550);
+            } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                cat.geserJari(e.getRawX(), e.getRawY());
+            } else {
+                handler.removeCallbacks(tekanLama);
+                cat.lepas();
+            }
             return true;
         });
         posKucing = jendela();
@@ -164,6 +181,92 @@ public class PetService extends Service {
         }
     }
 
+    // ---- menu tekan lama ----
+    private void bukaMenu() {
+        tampil("Mau apa, Meong?", new String[]{"Beri makan", "Mainan", "Ganti baju", "Warna bulu",
+                "Jenis kucing", "Tidur dulu", "Sembunyikan kucing"}, nomor -> {
+            if (nomor == 0) {
+                tutupMenu();
+                cat.makan();
+            } else if (nomor == 1) {
+                daftar("Kotak mainan", "mainan", Cat.MAINAN);
+            } else if (nomor == 2) {
+                daftar("Lemari baju", "baju", Cat.BAJU);
+            } else if (nomor == 3) {
+                daftar("Warna bulu", "bulu", Cat.BULU);
+            } else if (nomor == 4) {
+                daftar("Jenis kucing", "jenis", Cat.JENIS);
+            } else if (nomor == 5) {
+                tutupMenu();
+                cat.tidur();
+            } else {
+                stopSelf();
+            }
+        });
+    }
+
+    private void daftar(String judul, String kunci, String[] isi) {
+        tampil(judul, isi, nomor -> {
+            Simpan.pilih(this, kunci, nomor);
+            tutupMenu();
+            if (kunci.equals("mainan")) cat.throwBall(cat.w * (cat.x < cat.w / 2 ? 0.8f : 0.2f), cat.y);
+            else cat.pet();
+        });
+    }
+
+    private interface Pilihan {
+        void pilih(int nomor);
+    }
+
+    private void tampil(String judul, String[] isi, Pilihan aksi) {
+        tutupMenu();
+        float dp = getResources().getDisplayMetrics().density;
+        LinearLayout kotak = new LinearLayout(this);
+        kotak.setOrientation(LinearLayout.VERTICAL);
+        kotak.setPadding((int) (16 * dp), (int) (12 * dp), (int) (16 * dp), (int) (12 * dp));
+        GradientDrawable latar = new GradientDrawable();
+        latar.setColor(0xF5FFF8EC);
+        latar.setCornerRadius(24 * dp);
+        kotak.setBackground(latar);
+
+        TextView atas = new TextView(this);
+        atas.setText(judul);
+        atas.setTextSize(20);
+        atas.setTextColor(0xFF5A3A14);
+        atas.setGravity(Gravity.CENTER);
+        kotak.addView(atas);
+
+        LinearLayout tombol = new LinearLayout(this);
+        tombol.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < isi.length; i++) {
+            final int nomor = i;
+            Button b = new Button(this);
+            b.setText(isi[i]);
+            b.setOnClickListener(v -> aksi.pilih(nomor));
+            tombol.addView(b);
+        }
+        ScrollView gulung = new ScrollView(this);
+        gulung.addView(tombol);
+        kotak.addView(gulung, new LinearLayout.LayoutParams(-1, 0, 1));
+        Button tutup = new Button(this);
+        tutup.setText("Tutup");
+        tutup.setOnClickListener(v -> tutupMenu());
+        kotak.addView(tutup);
+
+        DisplayMetrics m = getResources().getDisplayMetrics();
+        WindowManager.LayoutParams pos = jendela();
+        pos.gravity = Gravity.CENTER;
+        pos.width = (int) Math.min(320 * dp, m.widthPixels * 0.9f);
+        pos.height = (int) Math.min((150 + isi.length * 52) * dp, m.heightPixels * 0.8f);
+        menu = kotak;
+        wm.addView(menu, pos);
+    }
+
+    private void tutupMenu() {
+        if (menu != null) wm.removeView(menu);
+        menu = null;
+    }
+
     private void frame() {
         handler.removeCallbacks(loop);
         long now = SystemClock.uptimeMillis();
@@ -183,6 +286,8 @@ public class PetService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(loop);
+        handler.removeCallbacks(tekanLama);
+        if (wm != null) tutupMenu();
         if (kucing != null) wm.removeView(kucing);
         if (mainan != null) wm.removeView(mainan);
         kucing = null;
