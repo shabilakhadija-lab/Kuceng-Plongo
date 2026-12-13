@@ -43,6 +43,19 @@ public class PetService extends Service {
     private Suara suara;
     static PetService hidup;
 
+    private static boolean tersembunyi;
+
+    /** Disembunyikan sementara selama mini game. */
+    static void tampak(boolean ya) {
+        tersembunyi = !ya;
+        if (hidup == null) return;
+        hidup.tutupMenu();
+        int v = ya ? View.VISIBLE : View.GONE;
+        if (hidup.kucing != null) hidup.kucing.setVisibility(v);
+        if (hidup.mainan != null) hidup.mainan.setVisibility(v);
+        if (hidup.balon != null) hidup.balon.setVisibility(v);
+    }
+
     static void ketik(char huruf) {
         if (hidup != null && hidup.kucing != null) hidup.cat.ketik(huruf);
     }
@@ -237,7 +250,7 @@ public class PetService extends Service {
     private void bukaMenu() {
         tampil(Cat.JENIS[Cat.jenis] + " - " + Cat.BERAT[Cat.level()]
                 + " (makan " + Math.round(Cat.LEMAK[Cat.jenis]) + "x)", new String[]{"Beri makan", "Olahraga",
-                "Mainan", "Ganti baju", "Ganti kucing", "Tidur dulu", Suara.nyala ? "Suara: nyala" : "Suara: mati", "Bertengkar", "Sembunyikan kucing"}, nomor -> {
+                "Mainan", "Ganti baju", "Ganti kucing", "Tidur dulu", Suara.nyala ? "Suara: nyala" : "Suara: mati", "Bertengkar", "Mini game", "Sembunyikan kucing"}, nomor -> {
             if (nomor == 0) {
                 tampil("Beri makan", Cat.MAKANAN, n -> {
                     tutupMenu();
@@ -262,6 +275,9 @@ public class PetService extends Service {
             } else if (nomor == 7) {
                 tutupMenu();
                 cat.bertengkar();
+            } else if (nomor == 8) {
+                tutupMenu();
+                startActivity(new Intent(this, GameActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } else {
                 stopSelf();
             }
@@ -347,7 +363,7 @@ public class PetService extends Service {
         handler.removeCallbacks(loop);
         long now = SystemClock.uptimeMillis();
         boolean nyala = ((PowerManager) getSystemService(Context.POWER_SERVICE)).isInteractive();
-        if (nyala) {
+        if (nyala && !tersembunyi) {
             cat.update(Math.min(0.1f, (now - last) / 1000f));
             taruhKucing();
             wm.updateViewLayout(kucing, posKucing);

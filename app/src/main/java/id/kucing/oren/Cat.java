@@ -119,7 +119,9 @@ class Cat {
     /** true = kucing melayang di home screen, boleh ke mana saja. */
     boolean bebas;
     float w, h, s = 1;
-    private float t, timer = 2, dir = 1, jatuhKe, vy, arahY;
+    private float t, timer = 2, jatuhKe, vy, arahY;
+    float dir = 1;
+    boolean tanpaBayangan; // saat naik kendaraan di mini game
     private float awalX, awalY, lalu, geser, pegangX, pegangY;
     private int sentuhan; // 0 tidak, 1 baru disentuh, 2 dielus, 3 diangkat
     private final Random acak = new Random();
@@ -928,6 +930,11 @@ class Cat {
         s = sAsli;
     }
 
+    /** Untuk mini game: gerakkan animasi tanpa menjalankan kelakuan acak. */
+    void animasi(float dt) {
+        t += dt;
+    }
+
     private void hidangan(Canvas c) {
         c.save();
         c.translate(0, -14);
@@ -1189,7 +1196,7 @@ class Cat {
             }
             line(c, 205, 0, 225, -140, 14, 0xFF78909C);
             line(c, 225, -140, 180, -150, 14, 0xFF78909C);
-        } else if (!angkat && !panjat) {
+        } else if (!angkat && !panjat && !tanpaBayangan) {
             oval(c, 0, 4, (180 - lompat) * lebar, 22, 0x33000000);
         }
         c.save();
