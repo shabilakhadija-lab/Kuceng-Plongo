@@ -33,10 +33,12 @@ public class MainActivity extends Activity {
 
         baris(root, tombol("Munculkan di home screen", () -> panggil(null)),
                 tombol("Sembunyikan", () -> stopService(new Intent(this, PetService.class))));
-        baris(root, tombol("Jenis kucing", () -> pilih("Jenis kucing", "jenis", Cat.JENIS)),
-                tombol("Warna bulu", () -> pilih("Warna bulu", "bulu", Cat.BULU)));
-        baris(root, tombol("Ganti baju", () -> pilih("Lemari baju", "baju", Cat.BAJU)),
-                tombol("Mainan", () -> pilih("Kotak mainan", "mainan", Cat.MAINAN)));
+        baris(root, tombol("Beri makan", () -> catView.cat.makan()),
+                tombol("Olahraga", () -> catView.cat.olahraga()));
+        baris(root, tombol("Ganti kucing", () -> pilih("Pilih kucing", "jenis", Cat.JENIS)),
+                tombol("Ganti baju", () -> pilih("Lemari baju", "baju", Cat.BAJU)));
+        baris(root, tombol("Mainan", () -> pilih("Kotak mainan", "mainan", Cat.MAINAN)),
+                tombol("Tidur", () -> catView.cat.tidur()));
 
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 33) {

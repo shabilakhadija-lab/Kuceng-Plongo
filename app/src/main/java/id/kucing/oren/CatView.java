@@ -28,6 +28,7 @@ public class CatView extends View {
         last = now;
         c.drawColor(0xFF2E3A59);
         cat.draw(c);
+        Simpan.berat(getContext());
         postInvalidateDelayed(33);
     }
 

@@ -31,7 +31,7 @@ import android.view.WindowManager;
 
 /** Kucing melayang di atas home screen (dan aplikasi lain). */
 public class PetService extends Service {
-    static final String USIR = "usir", MAKAN = "makan", MAIN = "main";
+    static final String USIR = "usir", MAIN = "main";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Cat cat = new Cat();
     private final Runnable loop = this::frame;
@@ -58,7 +58,6 @@ public class PetService extends Service {
             return START_NOT_STICKY;
         }
         if (kucing == null) muncul();
-        if (MAKAN.equals(perintah)) cat.makan();
         if (MAIN.equals(perintah)) cat.throwBall(cat.w * (cat.x < cat.w / 2 ? 0.8f : 0.2f), cat.y);
         return START_STICKY;
     }
@@ -183,19 +182,20 @@ public class PetService extends Service {
 
     // ---- menu tekan lama ----
     private void bukaMenu() {
-        tampil("Mau apa, Meong?", new String[]{"Beri makan", "Mainan", "Ganti baju", "Warna bulu",
-                "Jenis kucing", "Tidur dulu", "Sembunyikan kucing"}, nomor -> {
+        tampil(Cat.JENIS[Cat.jenis] + " - " + Cat.BERAT[Cat.level()], new String[]{"Beri makan", "Olahraga",
+                "Mainan", "Ganti baju", "Ganti kucing", "Tidur dulu", "Sembunyikan kucing"}, nomor -> {
             if (nomor == 0) {
                 tutupMenu();
                 cat.makan();
             } else if (nomor == 1) {
-                daftar("Kotak mainan", "mainan", Cat.MAINAN);
+                tutupMenu();
+                cat.olahraga();
             } else if (nomor == 2) {
-                daftar("Lemari baju", "baju", Cat.BAJU);
+                daftar("Kotak mainan", "mainan", Cat.MAINAN);
             } else if (nomor == 3) {
-                daftar("Warna bulu", "bulu", Cat.BULU);
+                daftar("Lemari baju", "baju", Cat.BAJU);
             } else if (nomor == 4) {
-                daftar("Jenis kucing", "jenis", Cat.JENIS);
+                daftar("Pilih kucing", "jenis", Cat.JENIS);
             } else if (nomor == 5) {
                 tutupMenu();
                 cat.tidur();
@@ -276,6 +276,7 @@ public class PetService extends Service {
             taruhKucing();
             wm.updateViewLayout(kucing, posKucing);
             kucing.invalidate();
+            Simpan.berat(this);
             urusMainan();
         }
         last = now;
