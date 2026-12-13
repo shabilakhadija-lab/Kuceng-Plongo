@@ -60,12 +60,15 @@ public class CatView extends View {
             getParent().requestDisallowInterceptTouchEvent(true);
             pegangKucing = cat.isOnCat(px, py);
             if (pegangKucing) cat.sentuh(px, py);
-            else cat.throwBall(px, py);
+            else if (!cat.ball) cat.ikutJari(px, py, true);
         } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
             if (pegangKucing) cat.geserJari(px, py);
             else if (cat.ball) cat.dragToy(px, py);
+            else cat.ikutJari(px, py, false);
         } else if (pegangKucing) {
             cat.lepas();
+        } else {
+            cat.jariLepas();
         }
         return true;
     }

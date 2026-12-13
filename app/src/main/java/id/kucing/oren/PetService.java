@@ -44,12 +44,64 @@ public class PetService extends Service {
     static PetService hidup;
 
     private static boolean tersembunyi;
+    /** Selama "Kejar jariku" menyala, lapisan tembus pandang menangkap gerakan jari. */
+    private View lapisan, selesai;
+    private long sentuhTerakhir;
+    private boolean dariLuarKucing;
+
+    private void mulaiIkut() {
+        if (lapisan != null) return;
+        lapisan = new View(this);
+        lapisan.setBackgroundColor(0x14000000);
+        lapisan.setOnTouchListener((v, e) -> {
+            jari(e);
+            return true;
+        });
+        WindowManager.LayoutParams penuh = jendela();
+        penuh.width = WindowManager.LayoutParams.MATCH_PARENT;
+        penuh.height = WindowManager.LayoutParams.MATCH_PARENT;
+        wm.addView(lapisan, penuh);
+
+        Button tombol = new Button(this);
+        tombol.setText("Selesai main jari");
+        tombol.setOnClickListener(v -> akhiriIkut());
+        WindowManager.LayoutParams atas = jendela();
+        atas.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        atas.width = WindowManager.LayoutParams.WRAP_CONTENT;
+        atas.height = WindowManager.LayoutParams.WRAP_CONTENT;
+        atas.y = (int) (48 * getResources().getDisplayMetrics().density);
+        selesai = tombol;
+        wm.addView(selesai, atas);
+
+        // kucing harus tetap berada di atas lapisan
+        wm.removeView(kucing);
+        wm.addView(kucing, posKucing);
+        sentuhTerakhir = SystemClock.uptimeMillis();
+    }
+
+    private void jari(MotionEvent e) {
+        sentuhTerakhir = SystemClock.uptimeMillis();
+        int aksi = e.getAction();
+        if (aksi == MotionEvent.ACTION_DOWN) cat.ikutJari(e.getRawX(), e.getRawY(), true);
+        else if (aksi == MotionEvent.ACTION_MOVE) cat.ikutJari(e.getRawX(), e.getRawY(), false);
+        else cat.jariLepas();
+    }
+
+    private void akhiriIkut() {
+        if (lapisan == null) return;
+        wm.removeView(lapisan);
+        wm.removeView(selesai);
+        lapisan = null;
+        selesai = null;
+        cat.jariLepas();
+    }
 
     /** Disembunyikan sementara selama mini game. */
     static void tampak(boolean ya) {
         tersembunyi = !ya;
         if (hidup == null) return;
         hidup.tutupMenu();
+        if (!ya) hidup.akhiriIkut();
         int v = ya ? View.VISIBLE : View.GONE;
         if (hidup.kucing != null) hidup.kucing.setVisibility(v);
         if (hidup.mainan != null) hidup.mainan.setVisibility(v);
@@ -120,10 +172,16 @@ public class PetService extends Service {
         };
         kucing.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                if (!cat.isOnCat(e.getRawX(), e.getRawY())) return true;
+                dariLuarKucing = !cat.isOnCat(e.getRawX(), e.getRawY());
+                if (dariLuarKucing) {
+                    if (lapisan != null) jari(e);
+                    return true;
+                }
                 tutupMenu();
                 cat.sentuh(e.getRawX(), e.getRawY());
                 handler.postDelayed(tekanLama, 550);
+            } else if (dariLuarKucing) {
+                if (lapisan != null) jari(e);
             } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
                 cat.geserJari(e.getRawX(), e.getRawY());
             } else {
@@ -250,7 +308,7 @@ public class PetService extends Service {
     private void bukaMenu() {
         tampil(Cat.JENIS[Cat.jenis] + " - " + Cat.BERAT[Cat.level()]
                 + " (makan " + Math.round(Cat.LEMAK[Cat.jenis]) + "x)", new String[]{"Beri makan", "Olahraga",
-                "Mainan", "Ganti baju", "Ganti kucing", "Tidur dulu", Suara.nyala ? "Suara: nyala" : "Suara: mati", "Bertengkar", "Mini game", "Sembunyikan kucing"}, nomor -> {
+                "Mainan", "Ganti baju", "Ganti kucing", "Tidur dulu", Suara.nyala ? "Suara: nyala" : "Suara: mati", "Bertengkar", "Mini game", "Kejar jariku", "Sembunyikan kucing"}, nomor -> {
             if (nomor == 0) {
                 tampil("Beri makan", Cat.MAKANAN, n -> {
                     tutupMenu();
@@ -278,6 +336,9 @@ public class PetService extends Service {
             } else if (nomor == 8) {
                 tutupMenu();
                 startActivity(new Intent(this, GameActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } else if (nomor == 9) {
+                tutupMenu();
+                mulaiIkut();
             } else {
                 stopSelf();
             }
@@ -372,6 +433,8 @@ public class PetService extends Service {
             urusMainan();
             urusBalon();
             suara.urus(cat);
+            // mati sendiri supaya layar tidak terkunci kalau lupa
+            if (lapisan != null && now - sentuhTerakhir > 20000) akhiriIkut();
         }
         last = now;
         // layar mati: istirahat supaya hemat baterai
@@ -383,6 +446,7 @@ public class PetService extends Service {
         handler.removeCallbacks(loop);
         handler.removeCallbacks(tekanLama);
         hidup = null;
+        if (wm != null) akhiriIkut();
         if (suara != null) suara.tutup();
         suara = null;
         if (wm != null) tutupMenu();

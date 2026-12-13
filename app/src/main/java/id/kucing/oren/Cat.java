@@ -9,7 +9,9 @@ import java.util.Random;
 
 /** Otak dan gambar si kucing. Dipakai oleh wallpaper dan layar aplikasi. */
 class Cat {
-    static final int DUDUK = 0, JALAN = 1, TIDUR = 2, KEJAR = 3, SENANG = 4, MAKAN = 5, ANGKAT = 6, JATUH = 7, OLAHRAGA = 8, NGETIK = 9, BERTENGKAR = 10;
+    static final int DUDUK = 0, JALAN = 1, TIDUR = 2, KEJAR = 3, SENANG = 4, MAKAN = 5, ANGKAT = 6, JATUH = 7, OLAHRAGA = 8, NGETIK = 9, BERTENGKAR = 10, IKUT = 11, NDUSEL = 12, MARAH = 13;
+    private float jariX, jariY, hitungSentuh, jedaDengkur;
+    private boolean jariTahan, sudahNilai;
     static final int MEONG = 1, DENGKUR = 2, NYAM = 3, PROTES = 4, BOING = 5, CICIT = 6, HONK = 7, TENGKAR = 8;
     private Cat lawan;
     private int jenisLawan;
@@ -162,6 +164,117 @@ class Cat {
         state = SENANG;
         timer = 2.5f;
         ball = false;
+    }
+
+    /** Disentuh langsung: biasanya senang, kadang manja, kadang lagi tidak mau diganggu. */
+    void elus() {
+        if (state == MARAH) {
+            if (!sudahNilai) {
+                sudahNilai = true;
+                bunyi = TENGKAR;
+                timer = 3.5f;
+            }
+            return;
+        }
+        if (!sudahNilai) {
+            sudahNilai = true;
+            if (lagiBete()) {
+                marah(x);
+                return;
+            }
+            if (acak.nextFloat() < 0.3f) {
+                jariTahan = false;
+                jariX = x;
+                state = NDUSEL;
+                timer = 3.5f;
+                ball = false;
+                bunyi = DENGKUR;
+                jedaDengkur = 2;
+                return;
+            }
+        }
+        if (state == NDUSEL) timer = 3;
+        else pet();
+    }
+
+    /** Terlalu sering disentuh, dibangunkan, atau memang lagi tidak mood. */
+    private boolean lagiBete() {
+        hitungSentuh++;
+        float peluang = state == TIDUR ? 0.4f : 0.1f;
+        return hitungSentuh > 8 || acak.nextFloat() < peluang;
+    }
+
+    private void marah(float dariX) {
+        state = MARAH;
+        timer = 3.5f;
+        ball = false;
+        genggam = 0;
+        jariTahan = false;
+        jariX = dariX;
+        bunyi = TENGKAR;
+    }
+
+    /** Jari menyentuh atau bergeser di layar: kucing mengejarnya. */
+    void ikutJari(float px, float py, boolean baru) {
+        if (state == ANGKAT || state == JATUH || state == MARAH) return;
+        if (baru && lagiBete()) {
+            marah(px);
+            return;
+        }
+        jariX = px;
+        jariY = py;
+        jariTahan = true;
+        if (state != IKUT && state != NDUSEL) {
+            state = IKUT;
+            ball = false;
+            genggam = 0;
+            bunyi = MEONG;
+        }
+        timer = 3;
+    }
+
+    void jariLepas() {
+        jariTahan = false;
+    }
+
+    /** Kejar jari lalu ndusel; atau menjauh kalau sedang marah. */
+    private void urusManja(float dt) {
+        float lincah = 1 - 0.12f * level();
+        if (state == MARAH) {
+            if (timer < 2) { // habis mencakar, pergi menjauh
+                float arah = jariX > x ? -1 : (jariX < x ? 1 : -dir);
+                move(clampX(x + arah * 400 * s), y, 260 * s * dt * lincah);
+                dir = arah;
+            } else if (jariX != x) {
+                dir = jariX > x ? 1 : -1;
+            }
+        } else {
+            float sisi = jariX >= x ? 1 : -1;
+            float tx = clampX(jariX - sisi * 190 * s), ty = clampY(jariY + 130 * s);
+            if (state == IKUT) {
+                if (move(tx, ty, 560 * s * dt * lincah)) {
+                    state = NDUSEL;
+                    dir = sisi;
+                    jedaDengkur = 0;
+                }
+                if (jariTahan) timer = 3;
+            } else {
+                if (jariTahan) {
+                    timer = 2.5f;
+                    if (Math.hypot(tx - x, ty - y) > 120 * s) state = IKUT;
+                }
+                jedaDengkur -= dt;
+                if (jedaDengkur <= 0) {
+                    bunyi = DENGKUR;
+                    jedaDengkur = 2.2f;
+                }
+            }
+        }
+        if (timer <= 0) {
+            if (state == MARAH) hitungSentuh = 0;
+            state = DUDUK;
+            timer = 5;
+        }
     }
 
     void tidur() {
@@ -373,6 +486,7 @@ class Cat {
 
     // ---- sentuhan: ketuk = pet, geser samping = elus, tarik ke atas = angkat ----
     void sentuh(float px, float py) {
+        sudahNilai = false;
         sentuhan = 1;
         awalX = lalu = px;
         awalY = py;
@@ -397,7 +511,7 @@ class Cat {
         } else if (sentuhan == 2) {
             geser += Math.abs(px - lalu);
             if (geser > 40 * s) {
-                pet();
+                elus();
                 geser = 0;
             }
         }
@@ -405,7 +519,7 @@ class Cat {
     }
 
     void lepas() {
-        if (sentuhan == 1) pet();
+        if (sentuhan == 1) elus();
         if (sentuhan == 3) {
             state = JATUH;
             vy = 0;
@@ -440,6 +554,11 @@ class Cat {
         }
         timer -= dt;
         sisaTekan -= dt;
+        hitungSentuh = Math.max(0, hitungSentuh - dt / 4);
+        if (state == IKUT || state == NDUSEL || state == MARAH) {
+            urusManja(dt);
+            return;
+        }
         if (state == BERTENGKAR) {
             jedaTengkar -= dt;
             if (jedaTengkar <= 0 && timer > 1.5f) {
@@ -1160,7 +1279,8 @@ class Cat {
         }
         final int pink = 0xFFFF7B93;
         boolean lari = state == OLAHRAGA;
-        boolean jalan = state == JALAN || state == KEJAR || lari;
+        boolean jalan = state == JALAN || state == KEJAR || state == IKUT || state == MARAH && timer < 2 || lari;
+        final boolean sangar = galak || state == MARAH;
         boolean angkat = state == ANGKAT || state == JATUH;
         boolean panjat = jalan && Math.abs(arahY) > 0.7f;
         boolean tidur = state == TIDUR;
@@ -1228,7 +1348,7 @@ class Cat {
         c.save();
         c.translate(-(rx - 132) * 0.4f, 0);
         ekor(c, turun, kibas, 46, bayang);
-        ekor(c, turun, kibas, galak ? 62 : 36, warnaEkor);
+        ekor(c, turun, kibas, sangar ? 62 : 36, warnaEkor);
         oval(c, -188 + kibas, -250 + turun, 19, 19, ujungEkor);
         c.restore();
 
@@ -1255,7 +1375,7 @@ class Cat {
                 line(c, gx, cy - ry * 0.65f, gx - 24, cy + ry * 0.2f, 15, oren);
             }
         }
-        if (galak) { // bulu punggung berdiri
+        if (sangar) { // bulu punggung berdiri
             for (int i = 0; i < 7; i++) {
                 double sudut = Math.toRadians(198 + i * 17);
                 float px = -40 + (float) Math.cos(sudut) * rx, py = cy + (float) Math.sin(sudut) * ry;
@@ -1294,7 +1414,12 @@ class Cat {
             c.rotate((float) Math.sin(t * 3) * 3);
         } else {
             c.translate(65, (tidur ? -55 : state == MAKAN ? -95 + Math.abs((float) Math.sin(t * 9)) * 22 : -125) + napas - lvl * 12 + (state == NGETIK && sisaTekan > 0 ? 6 : 0));
-            c.rotate(tidur ? 14 : state == SENANG ? (float) Math.sin(t * 4) * 8 : ayun * 4);
+            if (state == NDUSEL) { // menggesek-gesekkan kepala
+                c.translate(26 + (float) Math.sin(t * 7) * 20, (float) Math.cos(t * 7) * 8);
+                c.rotate(14 + (float) Math.sin(t * 5) * 14);
+            } else {
+                c.rotate(tidur ? 14 : state == SENANG ? (float) Math.sin(t * 4) * 8 : ayun * 4);
+            }
         }
         if (jenis == 3) {
             telinga(c, -92, -130, -100, -232, -22, -182, w_[4]);
@@ -1332,7 +1457,7 @@ class Cat {
             c.drawBitmap(topiAdat, null, r, p);
         }
         aksesori(c);
-        if (galak) {
+        if (sangar) {
             int alis = jenis == 7 ? 0xFFFFE0B2 : 0xFF2A140C;
             line(c, -80, -164, -12, -136, 15, alis);
             line(c, 104, -164, 38, -136, 15, alis);
@@ -1369,12 +1494,22 @@ class Cat {
             p.setColor(0xFFFFFFFF);
             c.drawText("Zzz", 130, -250 - (t * 20 % 40), p);
         }
+        if (state == NDUSEL || state == MARAH) {
+            p.setStyle(Paint.Style.FILL);
+            p.setTextSize(52);
+            p.setColor(state == MARAH ? 0xFFFF5252 : 0xFFFF7BA5);
+            String ucap = state == MARAH ? (timer > 2 ? "Jangan pegang!" : "Hmph!") : ((int) (t / 1.4f) % 2 == 0 ? "Prrr~" : "Cup! Cup!");
+            c.drawText(ucap, -150, -440, p);
+            if (state == MARAH && timer > 2.3f && (int) (t * 6) % 2 == 0) { // cakaran
+                for (int i = 0; i < 3; i++) line(c, 190 + i * 24, -190, 250 + i * 24, -90, 9, 0xFFFFFFFF);
+            }
+        }
         if (state == MAKAN || state == ANGKAT || lari) {
             p.setColor(0xFFFFFFFF);
             String kata = state == ANGKAT ? "Meong!" : lari ? "Semangat!" : lvl == 0 ? "Nyam nyam!" : BERAT[lvl] + "!";
             c.drawText(kata, angkat ? -80 : -130, angkat ? -595 : -430, p);
         }
-        if (state == SENANG) {
+        if (state == SENANG || state == NDUSEL) {
             for (int i = 0; i < 3; i++) {
                 float naik = (t * 70 + i * 40) % 120;
                 float hx = -110 + i * 110, hy = -330 - naik;
