@@ -40,6 +40,12 @@ public class PetService extends Service {
     private WindowManager.LayoutParams posKucing, posMainan, posBalon;
     private String isiBalon;
     private long last;
+    private Suara suara;
+    static PetService hidup;
+
+    static void ketik(char huruf) {
+        if (hidup != null && hidup.kucing != null) hidup.cat.ketik(huruf);
+    }
     private View menu;
     private final Runnable tekanLama = () -> {
         if (cat.tahan()) bukaMenu();
@@ -89,6 +95,8 @@ public class PetService extends Service {
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         cat.bebas = true;
         ukur();
+        suara = new Suara(this);
+        hidup = this;
 
         kucing = new View(this) {
             @Override
@@ -228,7 +236,7 @@ public class PetService extends Service {
     private void bukaMenu() {
         tampil(Cat.JENIS[Cat.jenis] + " - " + Cat.BERAT[Cat.level()]
                 + " (makan " + Math.round(Cat.LEMAK[Cat.jenis]) + "x)", new String[]{"Beri makan", "Olahraga",
-                "Mainan", "Ganti baju", "Ganti kucing", "Tidur dulu", "Sembunyikan kucing"}, nomor -> {
+                "Mainan", "Ganti baju", "Ganti kucing", "Tidur dulu", Suara.nyala ? "Suara: nyala" : "Suara: mati", "Sembunyikan kucing"}, nomor -> {
             if (nomor == 0) {
                 tampil("Beri makan", Cat.MAKANAN, n -> {
                     tutupMenu();
@@ -246,6 +254,10 @@ public class PetService extends Service {
             } else if (nomor == 5) {
                 tutupMenu();
                 cat.tidur();
+            } else if (nomor == 6) {
+                Simpan.suara(this, !Suara.nyala);
+                tutupMenu();
+                cat.pet();
             } else {
                 stopSelf();
             }
@@ -339,6 +351,7 @@ public class PetService extends Service {
             Simpan.berat(this);
             urusMainan();
             urusBalon();
+            suara.urus(cat);
         }
         last = now;
         // layar mati: istirahat supaya hemat baterai
@@ -349,6 +362,9 @@ public class PetService extends Service {
     public void onDestroy() {
         handler.removeCallbacks(loop);
         handler.removeCallbacks(tekanLama);
+        hidup = null;
+        if (suara != null) suara.tutup();
+        suara = null;
         if (wm != null) tutupMenu();
         if (kucing != null) wm.removeView(kucing);
         if (mainan != null) wm.removeView(mainan);

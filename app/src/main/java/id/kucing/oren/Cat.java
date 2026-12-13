@@ -9,7 +9,12 @@ import java.util.Random;
 
 /** Otak dan gambar si kucing. Dipakai oleh wallpaper dan layar aplikasi. */
 class Cat {
-    static final int DUDUK = 0, JALAN = 1, TIDUR = 2, KEJAR = 3, SENANG = 4, MAKAN = 5, ANGKAT = 6, JATUH = 7, OLAHRAGA = 8;
+    static final int DUDUK = 0, JALAN = 1, TIDUR = 2, KEJAR = 3, SENANG = 4, MAKAN = 5, ANGKAT = 6, JATUH = 7, OLAHRAGA = 8, NGETIK = 9;
+    static final int MEONG = 1, DENGKUR = 2, NYAM = 3, PROTES = 4, BOING = 5, CICIT = 6, HONK = 7;
+    /** Suara yang sedang diminta; diambil oleh pemutar lalu dikosongkan. */
+    int bunyi;
+    private char tombolKetik;
+    private float sisaTekan;
 
     static final Bitmap[] KEPALA = new Bitmap[8];
     static Bitmap topiAdat;
@@ -77,12 +82,13 @@ class Cat {
     private int urutanLelucon;
 
     private void lawak() {
+        bunyi = HONK;
         lelucon = LELUCON[urutanLelucon++ % LELUCON.length];
-        sisaLelucon = 5 + lelucon.length() * 0.05f;
+        sisaLelucon = 5 + lelucon.length() * 0.07f;
     }
 
     private void urusLelucon(float dt) {
-        if (baju != BADUT || state == TIDUR) {
+        if (baju != BADUT || state == TIDUR || state == NGETIK) {
             lelucon = null;
             sisaLelucon = 0;
             jedaLelucon = 1;
@@ -145,6 +151,7 @@ class Cat {
     }
 
     void pet() {
+        bunyi = state == SENANG ? DENGKUR : MEONG;
         if (baju == BADUT && lelucon == null) lawak();
         state = SENANG;
         timer = 2.5f;
@@ -172,12 +179,14 @@ class Cat {
     }
 
     void olahraga() {
+        bunyi = MEONG;
         state = OLAHRAGA;
         timer = 12;
         ball = false;
     }
 
     void makan(int apa) {
+        bunyi = NYAM;
         santapan = apa;
         lemak(1);
         state = MAKAN;
@@ -304,18 +313,41 @@ class Cat {
         float kiri = 40 * s, kanan = w - 40 * s;
         if (ballX < kiri) {
             ballX = kiri;
+            pantul();
             ballVx = Math.abs(ballVx);
         } else if (ballX > kanan) {
             ballX = kanan;
+            pantul();
             ballVx = -Math.abs(ballVx);
         }
         if (ballY < minBolaY()) {
             ballY = minBolaY();
+            pantul();
             ballVy = Math.abs(ballVy);
         } else if (ballY > maxBolaY()) {
             ballY = maxBolaY();
+            pantul();
             ballVy = -Math.abs(ballVy);
         }
+    }
+
+    private void pantul() {
+        if (mainan == 0 || mainan == 5) bunyi = BOING;
+    }
+
+    /** Ada huruf diketik: kucing ikut duduk bekerja di atas keyboard. */
+    void ketik(char huruf) {
+        if (state == ANGKAT || state == JATUH || sentuhan != 0) return;
+        if (state != NGETIK) {
+            state = NGETIK;
+            ball = false;
+            genggam = 0;
+            // naik ke atas area keyboard supaya tidak menutupi tombol
+            if (bebas) y = clampY(Math.min(y, h * 0.47f));
+        }
+        timer = 3;
+        tombolKetik = Character.toLowerCase(huruf);
+        sisaTekan = 0.22f;
     }
 
     /** Kucing sudah sampai di mainannya. */
@@ -324,7 +356,9 @@ class Cat {
         if (mainan == 6) return; // kupu-kupu selalu lolos
         if (mainan == 1 || mainan == 3) { // tikus dan ikan: digenggam sebentar
             genggam = mainan == 1 ? 1.6f : 0.9f;
+            if (mainan == 1) bunyi = CICIT;
         } else { // bola ditendang, laser dan bulu melesat pergi
+            if (mainan == 0 || mainan == 5) bunyi = BOING;
             lontarkan(850 + acak.nextInt(350));
             ballVx = Math.abs(ballVx) * (x < w / 2 ? 1 : -1);
             jeda = 0.9f;
@@ -349,6 +383,7 @@ class Cat {
         }
         if (sentuhan == 3) {
             state = ANGKAT;
+            bunyi = PROTES;
             ball = false;
             timer = 1;
             x = clampX(px);
@@ -398,6 +433,14 @@ class Cat {
             return;
         }
         timer -= dt;
+        sisaTekan -= dt;
+        if (state == NGETIK) {
+            if (timer <= 0) {
+                state = DUDUK;
+                timer = 5;
+            }
+            return;
+        }
         if (state == OLAHRAGA) lemak(-0.125f * dt);   // satu sesi = membakar 1,5 kali makan
         float lincah = 1 - 0.12f * level();
         arahY = 0;
@@ -408,7 +451,10 @@ class Cat {
         } else if (state == JALAN) {
             if (move(targetX, targetY, 170 * s * dt * lincah)) timer = 0;
         }
-        if (timer <= 0) nextMood();
+        if (timer <= 0) {
+            nextMood();
+            if (state != TIDUR && acak.nextInt(6) == 0) bunyi = MEONG;
+        }
     }
 
     private boolean move(float tx, float ty, float step) {
@@ -731,6 +777,55 @@ class Cat {
         }
     }
 
+    /** Keyboard mainan; tombol yang menyala mengikuti huruf yang diketik. */
+    private void papanKetik(Canvas c, int kain, int putih) {
+        final String[] baris = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+        final float[] geserBaris = {0, 20, 60};
+        char tombol = tombolKetik;
+        if (tombol != ' ' && tombol != '\b' && (tombol < 'a' || tombol > 'z')) tombol = (char) ('a' + tombol % 26);
+        boolean tekan = sisaTekan > 0;
+        kotak(c, -196, -62, 236, 66, 0xFF455A64);
+        float tx = 20, ty = 45; // letak tombol yang ditekan
+        p.setTextSize(21);
+        for (int r = 0; r < 3; r++) {
+            for (int i = 0; i < baris[r].length(); i++) {
+                float kx = -188 + geserBaris[r] + i * 42, ky = -56 + r * 30;
+                boolean ini = tekan && baris[r].charAt(i) == tombol;
+                kotak(c, kx, ky, kx + 38, ky + 26, ini ? 0xFFFFD23F : 0xFFECEFF1);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFF37474F);
+                c.drawText(String.valueOf(baris[r].charAt(i)), kx + 13, ky + 20, p);
+                if (ini) {
+                    tx = kx + 19;
+                    ty = ky + 13;
+                }
+            }
+        }
+        boolean hapus = tekan && tombol == '\b', spasi = tekan && tombol == ' ';
+        kotak(c, 166, 4, 228, 30, hapus ? 0xFFFFD23F : 0xFFB0BEC5);
+        line(c, 182, 17, 212, 17, 4, 0xFF37474F);
+        triangle(c, 176, 17, 188, 10, 188, 24, 0xFF37474F);
+        kotak(c, -80, 36, 120, 60, spasi ? 0xFFFFD23F : 0xFFECEFF1);
+        if (hapus) {
+            tx = 197;
+            ty = 17;
+        }
+        // dua tangan: yang sebelah dengan tombol ikut menekan
+        boolean kiri = tekan && tx < 20 || spasi && ((int) (t * 7) & 1) == 0;
+        boolean kanan = tekan && !kiri;
+        for (int sisi = 0; sisi < 2; sisi++) {
+            boolean aktif = sisi == 0 ? kiri : kanan;
+            float px = aktif ? tx : (sisi == 0 ? -75 : 110);
+            float py = aktif ? ty - 8 : -26 + (float) Math.sin(t * 3 + sisi * 2) * 4;
+            float bahu = sisi == 0 ? -60 : 90;
+            line(c, bahu, -92, px, py, 34, baju == 0 ? putih : kain);
+            oval(c, px, py, 24, 19, 0x55000000);
+            oval(c, px, py - 1, 22, 17, putih);
+            line(c, px - 7, py + 6, px - 7, py + 15, 3, 0x55000000);
+            line(c, px + 7, py + 6, px + 7, py + 15, 3, 0x55000000);
+        }
+    }
+
     private void hidangan(Canvas c) {
         c.save();
         c.translate(0, -14);
@@ -976,6 +1071,7 @@ class Cat {
                 : state == SENANG ? Math.abs((float) Math.sin(t * 8)) * 22 : 0;
         float napas = (float) Math.sin(t * 2) * 3;
 
+        if (state == NGETIK) dir = 1;
         c.save();
         c.translate(x, y);
         c.scale(s, s);
@@ -1077,7 +1173,7 @@ class Cat {
             c.translate(0, -235);
             c.rotate((float) Math.sin(t * 3) * 3);
         } else {
-            c.translate(65, (tidur ? -55 : state == MAKAN ? -95 + Math.abs((float) Math.sin(t * 9)) * 22 : -125) + napas - lvl * 12);
+            c.translate(65, (tidur ? -55 : state == MAKAN ? -95 + Math.abs((float) Math.sin(t * 9)) * 22 : -125) + napas - lvl * 12 + (state == NGETIK && sisaTekan > 0 ? 6 : 0));
             c.rotate(tidur ? 14 : state == SENANG ? (float) Math.sin(t * 4) * 8 : ayun * 4);
         }
         if (jenis == 3) {
@@ -1123,6 +1219,11 @@ class Cat {
         }
         if (baju == 12) oval(c, 10, 38, 22, 22, 0xFFFFD23F);
         c.restore();
+        if (state == NGETIK) {
+            if (dir < 0) c.scale(-1, 1); // huruf di keyboard tidak boleh terbalik
+            papanKetik(c, kain, putih);
+            if (dir < 0) c.scale(-1, 1);
+        }
         if (state == MAKAN) {
             c.save();
             c.translate(45, 0);

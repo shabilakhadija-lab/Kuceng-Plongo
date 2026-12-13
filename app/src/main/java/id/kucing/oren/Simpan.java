@@ -11,6 +11,7 @@ class Simpan {
         Cat.jenis = pref.getInt("jenis", 0);
         Cat.baju = pref.getInt("baju" + Cat.jenis, 0);   // tiap kucing punya baju sendiri
         Cat.mainan = pref.getInt("mainan", 0);
+        Suara.nyala = pref.getBoolean("suara", true);
         for (int i = 0; i < Cat.LEMAK.length; i++) Cat.LEMAK[i] = pref.getFloat("lemak" + i, 0);
         int[] gambar = {R.drawable.kepala, R.drawable.sopan, R.drawable.gembul, R.drawable.wajah, R.drawable.alien,
                 R.drawable.kopi, R.drawable.tabby, R.drawable.hitam};
@@ -18,6 +19,11 @@ class Simpan {
             if (Cat.KEPALA[i] == null) Cat.KEPALA[i] = BitmapFactory.decodeResource(c.getResources(), gambar[i]);
         }
         if (Cat.topiAdat == null) Cat.topiAdat = BitmapFactory.decodeResource(c.getResources(), R.drawable.adat);
+    }
+
+    static void suara(Context c, boolean nyala) {
+        Suara.nyala = nyala;
+        c.getSharedPreferences("kucing", Context.MODE_PRIVATE).edit().putBoolean("suara", nyala).apply();
     }
 
     static void berat(Context c) {

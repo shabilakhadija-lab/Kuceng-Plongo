@@ -10,6 +10,7 @@ public class CatView extends View {
     final Cat cat = new Cat();
     private long last = SystemClock.uptimeMillis();
     private boolean pegangKucing;
+    private Suara suara;
 
     public CatView(Context context) {
         super(context);
@@ -33,7 +34,23 @@ public class CatView extends View {
             cat.balon(c, cat.lelucon, getWidth() * 0.05f, getHeight() * 0.03f, getWidth() * 0.9f, huruf);
         }
         Simpan.berat(getContext());
+        // kalau kucing di home screen sudah ada, biar dia saja yang bersuara
+        if (suara != null && PetService.hidup == null) suara.urus(cat);
+        else cat.bunyi = 0;
         postInvalidateDelayed(33);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        suara = new Suara(getContext());
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (suara != null) suara.tutup();
+        suara = null;
+        super.onDetachedFromWindow();
     }
 
     @Override

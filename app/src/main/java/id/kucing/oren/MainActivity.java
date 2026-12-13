@@ -41,6 +41,12 @@ public class MainActivity extends Activity {
         baris(root, tombol("Mainan", () -> pilih("Kotak mainan", "mainan", Cat.MAINAN)),
                 tombol("Tidur", () -> catView.cat.tidur()));
 
+        baris(root, tombol("Ikut mengetik", this::izinKetik),
+                tombol("Suara nyala/mati", () -> {
+                    Simpan.suara(this, !Suara.nyala);
+                    Toast.makeText(this, Suara.nyala ? "Suara nyala" : "Suara mati", Toast.LENGTH_SHORT).show();
+                }));
+
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
@@ -69,6 +75,18 @@ public class MainActivity extends Activity {
             return;
         }
         startForegroundService(new Intent(this, PetService.class).setAction(perintah));
+    }
+
+    private void izinKetik() {
+        new AlertDialog.Builder(this).setTitle("Kucing ikut mengetik")
+                .setMessage(getString(R.string.ketik_penjelasan)
+                        + "\n\nDi layar berikutnya pilih \"Kucing Oren ikut mengetik\" lalu aktifkan. "
+                        + "Kalau tombolnya terkunci: buka Info aplikasi, ketuk titik tiga, pilih Izinkan setelan terbatas. "
+                        + "Kucingnya harus sedang tampil di layar.")
+                .setPositiveButton("Buka pengaturan",
+                        (d, w) -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setNegativeButton("Batal", null)
+                .show();
     }
 
     private void lemari() {

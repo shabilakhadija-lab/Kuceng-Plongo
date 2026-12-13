@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ketik_nama">Kucing Oren ikut mengetik</string>
+    <string name="ketik_penjelasan">Supaya kucing bisa ikut mengetik bersamamu. Huruf yang kamu ketik hanya dipakai untuk menyalakan tombol keyboard mainan: tidak disimpan dan tidak dikirim ke mana pun. Kolom kata sandi dilewati.</string>
+</resources>
