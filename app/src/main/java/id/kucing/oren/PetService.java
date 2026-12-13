@@ -36,8 +36,9 @@ public class PetService extends Service {
     private final Cat cat = new Cat();
     private final Runnable loop = this::frame;
     private WindowManager wm;
-    private View kucing, mainan;
-    private WindowManager.LayoutParams posKucing, posMainan;
+    private View kucing, mainan, balon;
+    private WindowManager.LayoutParams posKucing, posMainan, posBalon;
+    private String isiBalon;
     private long last;
     private View menu;
     private final Runnable tekanLama = () -> {
@@ -149,11 +150,52 @@ public class PetService extends Service {
     }
 
     private void taruhMainan() {
-        boolean tongkat = Cat.mainan == 2;
-        posMainan.width = (int) ((tongkat ? 260 : 200) * cat.s);
-        posMainan.height = (int) ((tongkat ? 320 : 130) * cat.s);
-        posMainan.x = (int) (cat.ballX - 100 * cat.s);
+        int lebar = 220, tinggi = 140;
+        if (Cat.mainan == 2) { // tongkat bulu
+            lebar = 300;
+            tinggi = 340;
+        } else if (Cat.mainan == 3) { // ikan butuh ruang untuk melompat
+            tinggi = 290;
+        } else if (Cat.mainan == 6) {
+            tinggi = 160;
+        }
+        posMainan.width = (int) (lebar * cat.s);
+        posMainan.height = (int) (tinggi * cat.s);
+        posMainan.x = (int) (cat.ballX - (Cat.mainan == 2 ? 110 : 110) * cat.s);
         posMainan.y = (int) (cat.ballY - posMainan.height + 20 * cat.s);
+    }
+
+    /** Balon lawakan: jendela sendiri yang tidak menghalangi sentuhan. */
+    private void urusBalon() {
+        if (balon != null && !String.valueOf(cat.lelucon).equals(isiBalon)) {
+            wm.removeView(balon);
+            balon = null;
+        }
+        if (cat.lelucon == null) return;
+        DisplayMetrics m = getResources().getDisplayMetrics();
+        final float huruf = 15 * m.scaledDensity;
+        final int lebar = (int) Math.min(m.widthPixels * 0.85f, 290 * m.density);
+        final String teks = cat.lelucon;
+        boolean baru = balon == null;
+        if (baru) {
+            isiBalon = teks;
+            balon = new View(this) {
+                @Override
+                protected void onDraw(Canvas c) {
+                    cat.balon(c, teks, 0, 0, lebar, huruf);
+                }
+            };
+            posBalon = jendela();
+            posBalon.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            posBalon.alpha = 0.8f; // syarat Android 12+ agar sentuhan tembus
+            posBalon.width = lebar;
+            posBalon.height = (int) Math.ceil(cat.balon(null, teks, 0, 0, lebar, huruf));
+        }
+        posBalon.x = (int) Math.max(0, Math.min(m.widthPixels - lebar, cat.x - lebar / 2f));
+        float atas = cat.y - 520 * cat.s - posBalon.height;
+        posBalon.y = (int) (atas < 0 ? cat.y + 90 * cat.s : atas);
+        if (baru) wm.addView(balon, posBalon);
+        else wm.updateViewLayout(balon, posBalon);
     }
 
     private void urusMainan() {
@@ -296,6 +338,7 @@ public class PetService extends Service {
             kucing.invalidate();
             Simpan.berat(this);
             urusMainan();
+            urusBalon();
         }
         last = now;
         // layar mati: istirahat supaya hemat baterai
@@ -309,6 +352,8 @@ public class PetService extends Service {
         if (wm != null) tutupMenu();
         if (kucing != null) wm.removeView(kucing);
         if (mainan != null) wm.removeView(mainan);
+        if (balon != null) wm.removeView(balon);
+        balon = null;
         kucing = null;
         mainan = null;
         super.onDestroy();

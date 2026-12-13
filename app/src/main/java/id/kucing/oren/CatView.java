@@ -28,6 +28,10 @@ public class CatView extends View {
         last = now;
         c.drawColor(0xFF2E3A59);
         cat.draw(c);
+        if (cat.lelucon != null) {
+            float huruf = 15 * getResources().getDisplayMetrics().scaledDensity;
+            cat.balon(c, cat.lelucon, getWidth() * 0.05f, getHeight() * 0.03f, getWidth() * 0.9f, huruf);
+        }
         Simpan.berat(getContext());
         postInvalidateDelayed(33);
     }
