@@ -140,10 +140,10 @@ public class PetService extends Service {
     }
 
     private void taruhKucing() {
-        posKucing.width = (int) (480 * cat.s);
-        posKucing.height = (int) (560 * cat.s);
-        posKucing.x = (int) (cat.x - 240 * cat.s);
-        posKucing.y = (int) (cat.y - 480 * cat.s);
+        posKucing.width = (int) (560 * cat.s);
+        posKucing.height = (int) (640 * cat.s);
+        posKucing.x = (int) (cat.x - 280 * cat.s);
+        posKucing.y = (int) (cat.y - 560 * cat.s);
     }
 
     private void taruhMainan() {
@@ -193,7 +193,7 @@ public class PetService extends Service {
             } else if (nomor == 2) {
                 daftar("Kotak mainan", "mainan", Cat.MAINAN);
             } else if (nomor == 3) {
-                daftar("Lemari baju", "baju", Cat.BAJU);
+                lemari();
             } else if (nomor == 4) {
                 daftar("Pilih kucing", "jenis", Cat.JENIS);
             } else if (nomor == 5) {
@@ -203,6 +203,19 @@ public class PetService extends Service {
                 stopSelf();
             }
         });
+    }
+
+    private void lemari() {
+        tampil("Lemari " + Cat.JENIS[Cat.jenis], Cat.KATEGORI, k -> {
+            if (k == 0) pakai(0);
+            else tampil(Cat.KATEGORI[k], Cat.namaBaju(k), n -> pakai(Cat.ISI[k][n]));
+        });
+    }
+
+    private void pakai(int nomor) {
+        Simpan.pilih(this, "baju", nomor);
+        tutupMenu();
+        cat.pet();
     }
 
     private void daftar(String judul, String kunci, String[] isi) {

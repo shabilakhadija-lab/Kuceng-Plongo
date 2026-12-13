@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
         baris(root, tombol("Beri makan", () -> catView.cat.makan()),
                 tombol("Olahraga", () -> catView.cat.olahraga()));
         baris(root, tombol("Ganti kucing", () -> pilih("Pilih kucing", "jenis", Cat.JENIS)),
-                tombol("Ganti baju", () -> pilih("Lemari baju", "baju", Cat.BAJU)));
+                tombol("Ganti baju", () -> lemari()));
         baris(root, tombol("Mainan", () -> pilih("Kotak mainan", "mainan", Cat.MAINAN)),
                 tombol("Tidur", () -> catView.cat.tidur()));
 
@@ -68,6 +68,20 @@ public class MainActivity extends Activity {
             return;
         }
         startForegroundService(new Intent(this, PetService.class).setAction(perintah));
+    }
+
+    private void lemari() {
+        new AlertDialog.Builder(this).setTitle("Lemari " + Cat.JENIS[Cat.jenis])
+                .setItems(Cat.KATEGORI, (d, k) -> {
+                    if (k == 0) pakai(0);
+                    else new AlertDialog.Builder(this).setTitle(Cat.KATEGORI[k])
+                            .setItems(Cat.namaBaju(k), (e, n) -> pakai(Cat.ISI[k][n])).show();
+                }).show();
+    }
+
+    private void pakai(int nomor) {
+        Simpan.pilih(this, "baju", nomor);
+        catView.cat.pet();
     }
 
     private void pilih(String judul, String kunci, String[] daftar) {

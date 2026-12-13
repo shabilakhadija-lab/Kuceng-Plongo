@@ -9,7 +9,7 @@ class Simpan {
     static void muat(Context c) {
         SharedPreferences pref = c.getSharedPreferences("kucing", Context.MODE_PRIVATE);
         Cat.jenis = pref.getInt("jenis", 0);
-        Cat.baju = pref.getInt("baju", 0);
+        Cat.baju = pref.getInt("baju" + Cat.jenis, 0);   // tiap kucing punya baju sendiri
         Cat.mainan = pref.getInt("mainan", 0);
         for (int i = 0; i < Cat.LEMAK.length; i++) Cat.LEMAK[i] = pref.getFloat("lemak" + i, 0);
         int[] gambar = {R.drawable.kepala, R.drawable.sopan, R.drawable.gembul, R.drawable.wajah, R.drawable.alien,
@@ -30,8 +30,13 @@ class Simpan {
 
     /** Simpan sekaligus terapkan pilihan. */
     static void pilih(Context c, String kunci, int nilai) {
-        c.getSharedPreferences("kucing", Context.MODE_PRIVATE).edit().putInt(kunci, nilai).apply();
-        if (kunci.equals("jenis")) Cat.jenis = nilai;
+        SharedPreferences pref = c.getSharedPreferences("kucing", Context.MODE_PRIVATE);
+        String simpanDi = kunci.equals("baju") ? kunci + Cat.jenis : kunci;
+        pref.edit().putInt(simpanDi, nilai).apply();
+        if (kunci.equals("jenis")) {
+            Cat.jenis = nilai;
+            Cat.baju = pref.getInt("baju" + nilai, 0);
+        }
         else if (kunci.equals("baju")) Cat.baju = nilai;
         else Cat.mainan = nilai;
     }
