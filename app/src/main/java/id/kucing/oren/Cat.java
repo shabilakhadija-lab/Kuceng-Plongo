@@ -456,7 +456,8 @@ class Cat {
 
     /** Ada huruf diketik: kucing ikut duduk bekerja di atas keyboard. */
     void ketik(char huruf) {
-        if (state == ANGKAT || state == JATUH || sentuhan != 0) return;
+        if (state == ANGKAT || state == JATUH) return;
+        sentuhan = 0; // jari sedang di keyboard, bukan di kucing
         if (state != NGETIK) {
             state = NGETIK;
             ball = false;

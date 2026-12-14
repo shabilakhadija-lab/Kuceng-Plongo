@@ -41,7 +41,8 @@ public class MainActivity extends Activity {
         baris(root, tombol("Mainan", () -> pilih("Kotak mainan", "mainan", Cat.MAINAN)),
                 tombol("Tidur", () -> catView.cat.tidur()));
 
-        baris(root, tombol("Ikut mengetik", this::izinKetik),
+        tombolKetik = tombol("Ikut mengetik", this::izinKetik);
+        baris(root, tombolKetik,
                 tombol("Suara nyala/mati", () -> {
                     Simpan.suara(this, !Suara.nyala);
                     Toast.makeText(this, Suara.nyala ? "Suara nyala" : "Suara mati", Toast.LENGTH_SHORT).show();
@@ -57,6 +58,22 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
         }
+    }
+
+    private Button tombolKetik;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        tampilkanStatusKetik();
+        // sambungan layanan bisa menyusul sebentar setelah aplikasi dibuka
+        tombolKetik.postDelayed(this::tampilkanStatusKetik, 1500);
+    }
+
+    private void tampilkanStatusKetik() {
+        int status = KetikService.status(this);
+        tombolKetik.setText(status == KetikService.AKTIF ? "Ngetik: AKTIF"
+                : status == KetikService.MACET ? "Ngetik: MACET" : "Ngetik: MATI");
     }
 
     private Button tombol(String teks, Runnable aksi) {
@@ -85,7 +102,11 @@ public class MainActivity extends Activity {
 
     private void izinKetik() {
         new AlertDialog.Builder(this).setTitle("Kucing ikut mengetik")
-                .setMessage(getString(R.string.ketik_penjelasan)
+                .setMessage((KetikService.status(this) == KetikService.MACET
+                        ? "Layanannya MACET: matikan dulu, lalu nyalakan lagi.\n\n" : "")
+                        + "Supaya tidak mati sendiri: jangan geser tutup aplikasinya dari daftar aplikasi terakhir "
+                        + "(atau kunci di situ), dan atur baterainya ke Tidak dibatasi.\n\n"
+                        + getString(R.string.ketik_penjelasan)
                         + "\n\nDi layar berikutnya pilih \"Kucing Oren ikut mengetik\" lalu aktifkan. "
                         + "Kalau tombolnya terkunci: buka Info aplikasi, ketuk titik tiga, pilih Izinkan setelan terbatas. "
                         + "Kucingnya harus sedang tampil di layar.")

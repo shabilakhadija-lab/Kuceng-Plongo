@@ -24,6 +24,7 @@ import android.widget.TextView;
 import android.widget.ScrollView;
 import android.widget.LinearLayout;
 import android.widget.Button;
+import android.widget.Toast;
 import android.graphics.drawable.GradientDrawable;
 import android.view.MotionEvent;
 import android.view.View;
@@ -162,6 +163,10 @@ public class PetService extends Service {
         ukur();
         suara = new Suara(this);
         hidup = this;
+        if (KetikService.pernahDipakai(this) && KetikService.status(this) == KetikService.MATI) {
+            Toast.makeText(this, "Ikut mengetik sedang mati. Buka aplikasi Kucing Oren untuk menyalakannya lagi.",
+                    Toast.LENGTH_LONG).show();
+        }
 
         kucing = new View(this) {
             @Override

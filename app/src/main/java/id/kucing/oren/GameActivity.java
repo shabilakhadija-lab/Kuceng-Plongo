@@ -34,7 +34,7 @@ public class GameActivity extends Activity {
     private void mulai(int mode) {
         final SharedPreferences pref = getSharedPreferences("kucing", Context.MODE_PRIVATE);
         game = new Game(mode, System.nanoTime());
-        game.terbaik = pref.getInt("terbaik" + mode, 0);
+        game.terbaik = pref.getInt("terbaik" + (mode == Game.SEPEDA || mode == Game.MOBIL ? mode + 10 : mode), 0);
         View layar = new View(this) {
             private long last = SystemClock.uptimeMillis();
 
@@ -50,8 +50,8 @@ public class GameActivity extends Activity {
                 last = now;
                 game.gambar(c);
                 suara.urus(game.kucing);
-                if (game.selesai && game.terbaik > pref.getInt("terbaik" + mode, 0)) {
-                    pref.edit().putInt("terbaik" + mode, game.terbaik).apply();
+                if (game.selesai && game.terbaik > pref.getInt("terbaik" + (mode == Game.SEPEDA || mode == Game.MOBIL ? mode + 10 : mode), 0)) {
+                    pref.edit().putInt("terbaik" + (mode == Game.SEPEDA || mode == Game.MOBIL ? mode + 10 : mode), game.terbaik).apply();
                 }
                 postInvalidateDelayed(16);
             }
@@ -59,6 +59,7 @@ public class GameActivity extends Activity {
         layar.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_DOWN) game.tekan(e.getX());
             else if (e.getAction() == MotionEvent.ACTION_MOVE) game.geser(e.getX());
+            else game.lepas();
             return true;
         });
         setContentView(layar);
