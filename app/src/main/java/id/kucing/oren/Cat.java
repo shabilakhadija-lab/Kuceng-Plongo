@@ -20,6 +20,7 @@ class Cat {
     /** Suara yang sedang diminta; diambil oleh pemutar lalu dikosongkan. */
     int bunyi;
     private char tombolKetik;
+    private String diketik = "";
     private float sisaTekan;
 
     static final Bitmap[] KEPALA = new Bitmap[8];
@@ -456,7 +457,13 @@ class Cat {
 
     /** Ada huruf diketik: kucing ikut duduk bekerja di atas keyboard. */
     void ketik(char huruf) {
+        ketik(huruf, "");
+    }
+
+    /** teks = potongan terakhir tulisan di kolom, untuk ditampilkan di balon. */
+    void ketik(char huruf, String teks) {
         if (state == ANGKAT || state == JATUH) return;
+        diketik = teks;
         sentuhan = 0; // jari sedang di keyboard, bukan di kucing
         if (state != NGETIK) {
             state = NGETIK;
@@ -1083,6 +1090,12 @@ class Cat {
     }
 
     /** Balon berisi lawakan, dibungkus per kata. Mengembalikan tinggi balon; c boleh null untuk mengukur saja. */
+    /** Isi balon di atas kucing: tulisan yang sedang diketik, lawakan, atau tidak ada. */
+    String ucapan() {
+        if (state == NGETIK) return diketik.trim().isEmpty() ? null : diketik;
+        return lelucon;
+    }
+
     float balon(Canvas c, String teks, float kiri, float atas, float lebar, float huruf) {
         p.setStyle(Paint.Style.FILL);
         p.setTextSize(huruf);

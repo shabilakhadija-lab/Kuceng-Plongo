@@ -109,8 +109,8 @@ public class PetService extends Service {
         if (hidup.balon != null) hidup.balon.setVisibility(v);
     }
 
-    static void ketik(char huruf) {
-        if (hidup != null && hidup.kucing != null) hidup.cat.ketik(huruf);
+    static void ketik(char huruf, String teks) {
+        if (hidup != null && hidup.kucing != null) hidup.cat.ketik(huruf, teks);
     }
     private View menu;
     private final Runnable tekanLama = () -> {
@@ -252,29 +252,33 @@ public class PetService extends Service {
 
     /** Balon lawakan: jendela sendiri yang tidak menghalangi sentuhan. */
     private void urusBalon() {
-        if (balon != null && !String.valueOf(cat.lelucon).equals(isiBalon)) {
-            wm.removeView(balon);
+        String ucapan = cat.ucapan();
+        if (ucapan == null) {
+            if (balon != null) wm.removeView(balon);
             balon = null;
+            return;
         }
-        if (cat.lelucon == null) return;
         DisplayMetrics m = getResources().getDisplayMetrics();
         final float huruf = 15 * m.scaledDensity;
         final int lebar = (int) Math.min(m.widthPixels * 0.85f, 290 * m.density);
-        final String teks = cat.lelucon;
         boolean baru = balon == null;
+        boolean berubah = baru || !ucapan.equals(isiBalon);
+        isiBalon = ucapan;
         if (baru) {
-            isiBalon = teks;
             balon = new View(this) {
                 @Override
                 protected void onDraw(Canvas c) {
-                    cat.balon(c, teks, 0, 0, lebar, huruf);
+                    cat.balon(c, isiBalon, 0, 0, lebar, huruf);
                 }
             };
             posBalon = jendela();
             posBalon.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
             posBalon.alpha = 0.8f; // syarat Android 12+ agar sentuhan tembus
+        }
+        if (berubah) {
             posBalon.width = lebar;
-            posBalon.height = (int) Math.ceil(cat.balon(null, teks, 0, 0, lebar, huruf));
+            posBalon.height = (int) Math.ceil(cat.balon(null, ucapan, 0, 0, lebar, huruf));
+            balon.invalidate();
         }
         posBalon.x = (int) Math.max(0, Math.min(m.widthPixels - lebar, cat.x - lebar / 2f));
         float atas = cat.y - 520 * cat.s - posBalon.height;

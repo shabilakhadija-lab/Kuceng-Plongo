@@ -9,8 +9,8 @@ import android.view.accessibility.AccessibilityEvent;
 import java.util.List;
 
 /**
- * Memberi tahu kucing setiap kali ada huruf diketik. Huruf hanya dipakai untuk menyalakan
- * tombol di keyboard mainan: tidak disimpan, tidak dikirim, dan kolom sandi dilewati.
+ * Memberi tahu kucing setiap kali ada huruf diketik. Potongan tulisan terakhir hanya ditampilkan
+ * di balon kucing: tidak disimpan, tidak dikirim, dan kolom sandi dilewati.
  */
 public class KetikService extends AccessibilityService {
     static final int MATI = 0, MACET = 1, AKTIF = 2;
@@ -44,14 +44,13 @@ public class KetikService extends AccessibilityService {
         if (e.getEventType() != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED || e.isPassword()) return;
         int tambah = e.getAddedCount(), di = e.getFromIndex();
         if (tambah <= 0 && e.getRemovedCount() <= 0) return;
-        char huruf = '\b';
-        if (tambah > 0) {
-            huruf = ' ';
-            List<CharSequence> teks = e.getText();
-            int akhir = di + tambah - 1;
-            if (!teks.isEmpty() && teks.get(0) != null && di >= 0 && akhir >= 0 && akhir < teks.get(0).length()) huruf = teks.get(0).charAt(akhir);
-        }
-        PetService.ketik(huruf);
+        List<CharSequence> daftar = e.getText();
+        String isi = daftar.isEmpty() || daftar.get(0) == null ? "" : daftar.get(0).toString();
+        // posisi kursor sesudah perubahan; kalau aplikasinya tidak memberi tahu, anggap di ujung
+        int akhir = di >= 0 && di + Math.max(tambah, 0) <= isi.length() ? di + Math.max(tambah, 0) : isi.length();
+        char huruf = tambah <= 0 ? '\b' : akhir > 0 ? isi.charAt(akhir - 1) : ' ';
+        String potongan = isi.substring(Math.max(0, akhir - 30), akhir).replace('\n', ' ');
+        PetService.ketik(huruf, potongan);
     }
 
     @Override
